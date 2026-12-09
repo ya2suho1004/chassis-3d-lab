@@ -2,7 +2,7 @@
 // 가짜 서버 행만 쓴다(가짜 학번 2211·2212·3999 등). 서버를 부르지 않는다.
 import fs from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { buildAchievement, durationText, filterAchievement, inspectionText, taskLabel, whenText } from '../src/teacher/achievement'
+import { buildAchievement, durationText, filterAchievement, inspectionText, sortAchievement, taskLabel, whenText } from '../src/teacher/achievement'
 import { listTasks } from '../src/app/session'
 import type { ServerRecordRow } from '../src/teacher/serverAdmin'
 
@@ -166,5 +166,57 @@ describe('표 그리기(서버 없이)', () => {
     expect(text).toMatch(/11\/17 10:20/)
     expect(text).toMatch(/1번째 · 끝냄 11\/17 10:00 · 접수 11\/17 10:00/)
     expect(html).toMatch(/aria-expanded="true"/)
+  })
+})
+
+describe('정렬(학번순 / 오류 많은 순)', () => {
+  const keys = () => tasks.map((t) => t.taskDefinitionVersion)
+  const T = '2026-11-17T01:00:00Z'
+  const codes = (rs: { studentCode: string }[]) => rs.map((r) => r.studentCode)
+  const mixed = () => buildAchievement([
+    row({ code: '2203', errors: 2, completedAt: T }), row({ code: '2201', errors: 5, completedAt: T }), row({ code: '2202', errors: 5, completedAt: T }),
+    row({ code: '2204', errors: 1, task: turn1, completedAt: T }), row({ code: '2205', errors: 7, task: turn1, completedAt: T }),
+  ], tasks)
+  test('errors: 오류 수 큰 줄이 먼저, 같으면 학번순', () => {
+    const t = buildAchievement([row({ code: '2203', errors: 2, completedAt: T }), row({ code: '2202', errors: 5, completedAt: T }), row({ code: '2201', errors: 5, completedAt: T })], tasks)
+    expect(codes(sortAchievement(t.rows, 'errors', keys()))).toEqual(['2201', '2202', '2203'])
+  })
+  test('errors: 과제가 섞여 있으면 과제 순서로 묶이고 각 묶음 안에서 오류 순', () => {
+    const out = sortAchievement(mixed().rows, 'errors', keys())
+    expect(out.map((r) => `${r.studentCode}:${r.taskKey === turn1.taskDefinitionVersion ? 'T' : 'B'}`)).toEqual(['2201:B', '2202:B', '2203:B', '2205:T', '2204:T'])
+  })
+  test('errors: 기준은 가장 최근 수행의 오류 수', () => {
+    const t = buildAchievement([
+      row({ code: '2201', errors: 9, completedAt: '2026-11-17T01:00:00Z' }), row({ code: '2201', errors: 0, completedAt: '2026-11-17T02:00:00Z' }),
+      row({ code: '2202', errors: 3, completedAt: T }),
+    ], tasks)
+    expect(codes(sortAchievement(t.rows, 'errors', keys()))).toEqual(['2202', '2201'])
+  })
+  test('student로 돌리면 buildAchievement 기본 순서와 같다', () => {
+    const t = mixed()
+    const back = sortAchievement(sortAchievement(t.rows, 'errors', keys()), 'student', keys())
+    expect(back.map((r) => r.key)).toEqual(t.rows.map((r) => r.key))
+  })
+  test('거르기와 함께 써도 맞다', () => {
+    const t = mixed()
+    const f = filterAchievement(t.rows, { taskKey: turn1.taskDefinitionVersion })
+    expect(codes(sortAchievement(f, 'errors', keys()))).toEqual(['2205', '2204'])
+    const g = filterAchievement(t.rows, { classNo: '2', grade: '2' })
+    expect(sortAchievement(g, 'errors', keys())).toHaveLength(5)
+  })
+  test('입력 배열을 바꾸지 않는다', () => {
+    const t = mixed()
+    const before = t.rows.map((r) => r.key)
+    const out = sortAchievement(t.rows, 'errors', keys())
+    expect(t.rows.map((r) => r.key)).toEqual(before)
+    expect(out).not.toBe(t.rows)
+  })
+  test('화면: 정렬 칸이 있고 보이는 줄은 sortAchievement를 거친다', () => {
+    const screen = fs.readFileSync('src/screens/AchievementTable.tsx', 'utf8')
+    expect(screen).toMatch(/aria-label="성취 표 정렬"/)
+    expect(screen).toMatch(/<option value="student">학번순<\/option>/)
+    expect(screen).toMatch(/<option value="errors">오류 많은 순<\/option>/)
+    expect(screen).toMatch(/sortAchievement\(filterAchievement\(/)
+    expect(screen).toMatch(/오류 많은 순은 과제별로 묶어 가장 최근 수행의 오류 수가 큰 학생부터 놓습니다\(같으면 학번순\)\./)
   })
 })

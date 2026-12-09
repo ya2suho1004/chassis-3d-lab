@@ -1,6 +1,7 @@
 // 교사 화면 학생별 성취 표 — 순수 계산(설계 docs/superpowers/specs/2026-11-15-class-records-design.md §3-4)
 // 서버 기록 행(listAllServerRecords) → 표의 줄. 한 줄 = 학생(학번) × 과제(과제 판). 값은 가장 최근에 끝낸 수행, 펼치면 모든 수행(날짜순).
 // 이 앱에서 '완료'는 교관 검사 통과 뒤에만 되므로 검사 칸에 몇 번째에 통과했는지를 함께 보인다. 정답 값·안전 위반·힌트·AI 질문 수는 넣지 않는다.
+// 정렬은 학번순(기본)과 '오류 많은 순'(과제별로 묶어 가장 최근 수행의 오류 수 큰 순, 같으면 학번순) 둘이다.
 // 표에는 마치거나 중단해 서버에 들어온 수행만 나온다(명단이 없어 '안 한 학생'은 세지 못함).
 import type { ServerRecordRow } from './serverAdmin'
 
@@ -130,6 +131,19 @@ export function buildAchievement(rows: ServerRecordRow[], tasks: TaskRef[]): Ach
 /** 학년·반·과제로 거른다(값이 없으면 그 조건은 보지 않음) */
 export function filterAchievement(rows: AchievementRow[], f: { grade?: string | null; classNo?: string | null; taskKey?: string | null }): AchievementRow[] {
   return rows.filter((r) => (!f.grade || r.grade === f.grade) && (!f.classNo || r.classNo === f.classNo) && (!f.taskKey || r.taskKey === f.taskKey))
+}
+
+export type AchievementSort = 'student' | 'errors'
+
+/** 정렬(새 배열). student: 학번 → 과제 순서 → 과제 판 글자순. errors: 과제 순서 → 가장 최근 수행의 오류 수 큰 순 → 학번순. taskKeys에 없는 과제는 맨 뒤 */
+export function sortAchievement(rows: AchievementRow[], sort: AchievementSort, taskKeys: string[]): AchievementRow[] {
+  const order = (k: string) => { const i = taskKeys.indexOf(k); return i < 0 ? taskKeys.length : i }
+  const byTask = (a: AchievementRow, b: AchievementRow) => order(a.taskKey) - order(b.taskKey) || a.taskKey.localeCompare(b.taskKey)
+  const byCode = (a: AchievementRow, b: AchievementRow) => a.studentCode.localeCompare(b.studentCode)
+  const cmp = sort === 'errors'
+    ? (a: AchievementRow, b: AchievementRow) => byTask(a, b) || b.latest.errorCount - a.latest.errorCount || byCode(a, b)
+    : (a: AchievementRow, b: AchievementRow) => byCode(a, b) || byTask(a, b)
+  return [...rows].sort(cmp)
 }
 
 /** 시각(한국 시각, 월/일 시:분). 읽지 못하면 — */
