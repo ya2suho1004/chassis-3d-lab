@@ -41,6 +41,8 @@
 | 스냅샷(`demo-snapshots.json`·`snapshot-ledger.json`·`archive/apps-script/DemoSnapshots.gs`·`supabase/functions/_shared/receiverCore.generated.js`) | 생성기를 `SNAPSHOT_DATE=2026-12-09`로 다시 돌렸다. 원장은 덧붙이기만 했다. 기존 156개는 그대로이고 새 72개가 붙었다(사례 4 × 모드 2 × 차시 3 × 진입 3). 원장 228개, 서버 229개(fixture 포함)다. 허용 코드 형식은 리허설과 같은 `^D-[0-9]{2}$`다. |
 | `supabase/migrations/20261209120000_expert_session.sql`(새 파일) | `sessions` 표에 넣는 값: `('REH-EXPERT', 'REH-EXPERT', 'lesson1-2', true, 20, 300, true)`. 이미 있으면 건드리지 않는다. 아직 적용하지 않았다. |
 | `src/app/buildInfo.ts` | 0.4.9-demo |
+| `src/screens/ClassLinkCard.tsx`의 `TeacherLinkCards`(2026-12-10 검토 반영) | 고르는 중인 오늘 세션이 REH-EXPERT인 동안은 저장된 설정의 주소 카드를 숨기고 전문가 주소 두 개만 보인다(QR이 3개 섞이지 않게). 과제 칸은 이 기기에서 해 볼 때만 쓴다고 안내한다. |
+| `src/main.tsx`, `src/app/classLink.ts`의 `isClassLinkHref`(2026-12-10 검토 반영) | 같은 탭 주소창에 다른 수업 주소를 넣어 # 값만 바뀌면, 그 값이 수업 주소 형식(`v=`로 시작)일 때만 페이지를 다시 읽어 수업 설정을 다시 적용한다. 모든 세션의 수업 주소에 해당한다. |
 
 바꾸지 않은 것은 아래와 같다.
 - 채점, 기록 형식, `researchEligible` 규칙, 피드백 규칙.

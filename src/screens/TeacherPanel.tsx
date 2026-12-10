@@ -14,7 +14,7 @@ import { deviceRows } from '../records/researchBundle'
 import { downloadResearchBundle } from '../teacher/downloadBundle'
 import type { Repository } from '../records/repository'
 import { DeviceExports, DeviceRecordCheck } from './RecordCheck'
-import { ClassLinkCard, ExpertLinksCard } from './ClassLinkCard'
+import { TeacherLinkCards } from './ClassLinkCard'
 import { ServerAfter, ServerLive, useServerAdmin } from './ServerAdmin'
 import { loginValid } from '../teacher/serverAdmin'
 import { LESSON_LABEL } from '../app/lesson'
@@ -145,7 +145,7 @@ export function TeacherPanel({ repo, tasks, preset, counts, onPresetChange, onCo
             onChange={() => setForm(applySessionRules(s.code, { ...form, sessionCode: s.code }))} /> <b>{s.code}</b> {s.label}{s.pending ? ' — IRB 승인 후 열림' : ''}</label>
         ))}
         {isExpertSession(form.sessionCode)
-          ? <span className="small">전문가 검토 세션은 전문가 타당화 체험용입니다. 체험자는 가상 코드(D-01~D-10)로 들어오고, 기록은 체험한 기기에만 남으며 자동으로 보내지 않습니다. 연구 기록이 아닙니다. 차시·도움 방식은 아래 ‘전문가 검토용 수업 주소’ 두 개가 정합니다.</span>
+          ? <span className="small">전문가 검토 세션은 전문가 타당화 체험용입니다. 체험자는 가상 코드(D-01~D-10)로 들어오고, 기록은 체험한 기기에만 남으며 자동으로 보내지 않습니다. 연구 기록이 아닙니다. 체험자 기기에는 맨 아래 ‘전문가 검토용 수업 주소’ 두 개를 보내세요(차시·도움 방식은 주소가 정합니다). 아래 과제 사례·차시·도움 방식은 이 기기에서 해 볼 때만 쓰입니다.</span>
           : sessionDef(form.sessionCode)?.kind === 'rehearsal'
           ? <span className="small">리허설 세션은 학생이 가상 코드(D-01~D-99)로 들어오고, 서버가 그 기록을 받습니다. 연구 기록이 아닙니다.</span>
           : sessionDef(form.sessionCode)?.kind === 'class'
@@ -182,8 +182,7 @@ export function TeacherPanel({ repo, tasks, preset, counts, onPresetChange, onCo
         {preset && <button onClick={() => save(null)}>설정 지우기</button>}
       </div>
       {saveMsg && <p className="small" role="status">{saveMsg}</p>}
-      <ClassLinkCard preset={preset} base={`${window.location.origin}${window.location.pathname}`} />
-      {isExpertSession(form.sessionCode) && <ExpertLinksCard base={`${window.location.origin}${window.location.pathname}`} />}
+      <TeacherLinkCards sessionCode={form.sessionCode} preset={preset} base={`${window.location.origin}${window.location.pathname}`} />
 
       <h3>연습 규정값 (이 기기)</h3>
       <p className="small">디스크 런아웃·차동기어 백래시 연습의 판정 기준(이 값 이하면 양호). 기본값은 교사 확인지 0F의 실습장 기준 0.10 mm입니다. 연습은 기록이 없습니다.</p>

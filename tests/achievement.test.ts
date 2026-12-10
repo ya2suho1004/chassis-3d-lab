@@ -197,12 +197,26 @@ describe('정렬(학번순 / 오류 많은 순)', () => {
     const back = sortAchievement(sortAchievement(t.rows, 'errors', keys()), 'student', keys())
     expect(back.map((r) => r.key)).toEqual(t.rows.map((r) => r.key))
   })
-  test('거르기와 함께 써도 맞다', () => {
-    const t = mixed()
-    const f = filterAchievement(t.rows, { taskKey: turn1.taskDefinitionVersion })
-    expect(codes(sortAchievement(f, 'errors', keys()))).toEqual(['2205', '2204'])
-    const g = filterAchievement(t.rows, { classNo: '2', grade: '2' })
-    expect(sortAchievement(g, 'errors', keys())).toHaveLength(5)
+  test('거르기와 함께 써도 맞다 — 다른 학년·반 줄이 실제로 걸러지고, 남은 줄이 정렬 순서대로', () => {
+    // mixed()의 2학년 2반 다섯 줄에 다른 학년·반 줄을 섞는다(오류 수가 커서 걸러지지 않으면 맨 앞에 와 드러남)
+    const t = buildAchievement([
+      row({ code: '2203', errors: 2, completedAt: T }), row({ code: '2201', errors: 5, completedAt: T }), row({ code: '2202', errors: 5, completedAt: T }),
+      row({ code: '2204', errors: 1, task: turn1, completedAt: T }), row({ code: '2205', errors: 7, task: turn1, completedAt: T }),
+      row({ code: '2301', errors: 9, completedAt: T }), row({ code: '1201', errors: 8, completedAt: T }), row({ code: '3209', errors: 6, task: turn1, completedAt: T }),
+    ], tasks)
+    const tag = (rs: { studentCode: string; taskKey: string }[]) => rs.map((r) => `${r.studentCode}:${r.taskKey === turn1.taskDefinitionVersion ? 'T' : 'B'}`)
+    expect(t.rows).toHaveLength(8)
+    // 2학년 2반: 2301(3반)·1201(1학년)·3209(3학년)가 빠진다
+    const g22 = filterAchievement(t.rows, { grade: '2', classNo: '2' })
+    expect(tag(sortAchievement(g22, 'errors', keys()))).toEqual(['2201:B', '2202:B', '2203:B', '2205:T', '2204:T'])
+    expect(tag(sortAchievement(g22, 'student', keys()))).toEqual(['2201:B', '2202:B', '2203:B', '2204:T', '2205:T'])
+    // 2학년만: 2301(3반)은 남고 1201·3209는 빠진다
+    expect(tag(sortAchievement(filterAchievement(t.rows, { grade: '2' }), 'errors', keys()))).toEqual(['2301:B', '2201:B', '2202:B', '2203:B', '2205:T', '2204:T'])
+    // 2반만: 1201(1학년)·3209(3학년)는 남고 2301은 빠진다
+    expect(tag(sortAchievement(filterAchievement(t.rows, { classNo: '2' }), 'errors', keys()))).toEqual(['1201:B', '2201:B', '2202:B', '2203:B', '2205:T', '3209:T', '2204:T'])
+    // 과제 + 학년: 최소회전반경 2학년만
+    expect(codes(sortAchievement(filterAchievement(t.rows, { taskKey: turn1.taskDefinitionVersion }), 'errors', keys()))).toEqual(['2205', '3209', '2204'])
+    expect(codes(sortAchievement(filterAchievement(t.rows, { taskKey: turn1.taskDefinitionVersion, grade: '2' }), 'errors', keys()))).toEqual(['2205', '2204'])
   })
   test('입력 배열을 바꾸지 않는다', () => {
     const t = mixed()

@@ -11,7 +11,7 @@ import ledger from '../src/data/session/snapshot-ledger.json'
 import { createDemoSession, entryKindFor, listTasks, validateStudentCode } from '../src/app/session'
 import { EXPERT_SESSION_CODE, SESSIONS, allowsNoRecord, applySessionRules, isClassSession, isExpertSession, selectableSession, sessionDef } from '../src/app/sessions'
 import { EXPERT_LINKS, expertLinkUrls } from '../src/app/expertLinks'
-import { classLinkUrl, readClassLink } from '../src/app/classLink'
+import { classLinkUrl, isClassLinkHref, readClassLink } from '../src/app/classLink'
 import { caseKey, parsePreset, PRESET_KEY, type TeacherPreset } from '../src/app/teacherPreset'
 import { lessonAttemptRole, lessonMode } from '../src/app/lesson'
 import { nextWakeDelay } from '../src/delivery/autoSend'
@@ -20,7 +20,7 @@ import { attempt, createTaskRun } from '../src/domain/taskEngine'
 import type { ApprovedTask } from '../src/domain/types'
 import type { StoredRecord, Repository } from '../src/records/repository'
 import { StartScreen } from '../src/screens/StartScreen'
-import { ExpertLinksCard } from '../src/screens/ClassLinkCard'
+import { ExpertLinksCard, TeacherLinkCards } from '../src/screens/ClassLinkCard'
 import { AchievementTable } from '../src/screens/AchievementTable'
 import type { ServerAdminState } from '../src/screens/ServerAdmin'
 import { qrMatrix, qrPath } from '../src/teacher/qr'
@@ -109,9 +109,35 @@ describe('전문가 검토용 주소 2개', () => {
     expect(html).toMatch(/D-01~D-10/)
     expect(html).toMatch(/연구 자료에 쓰지 않습니다/)
   })
-  test('교사 화면은 오늘 세션으로 REH-EXPERT를 고르면 이 카드를 보인다(다른 세션에서는 보이지 않음)', () => {
+  test('교사 화면 주소 자리: 오늘 세션이 REH-EXPERT면 저장된 설정의 주소 카드는 숨기고 전문가 주소 2개만(QR 2개)', () => {
+    const saved: TeacherPreset = { sessionCode: 'CLS-L12', caseId: known[1]!, usagePhase: 'preview', difficultyMode: 'guided', vehicleEntryDirection: 'north' }
+    const savedUrl = classLinkUrl(PROD, saved)!.replace(/&/g, '&amp;')
+    for (const preset of [saved, { ...EXPERT_LINKS[0]!.preset, caseId: known[3]! }, null]) {
+      const html = renderToStaticMarkup(createElement(TeacherLinkCards, { sessionCode: 'REH-EXPERT', preset, base: PROD }))
+      expect(html.match(/<svg/g)).toHaveLength(2)
+      expect(html).not.toMatch(/aria-label="학생용 수업 주소"/)
+      expect(html).not.toMatch(/설정을 저장하면/)
+      expect(html).not.toContain(savedUrl)
+      expect(html).toContain(URL_1.replace(/&/g, '&amp;'))
+      expect(html).toContain(URL_2.replace(/&/g, '&amp;'))
+    }
+  })
+  test('교사 화면 주소 자리: 다른 세션이면 지금처럼 저장된 설정의 주소 카드 하나(전문가 카드 없음)', () => {
+    const saved: TeacherPreset = { sessionCode: 'CLS-L12', caseId: known[1]!, usagePhase: 'preview', difficultyMode: 'guided', vehicleEntryDirection: 'north' }
+    for (const code of ['DEMO-ONLY', 'CLS-L12', 'REH-L12', 'REH-USAB']) {
+      const html = renderToStaticMarkup(createElement(TeacherLinkCards, { sessionCode: code, preset: saved, base: PROD }))
+      expect(html.match(/<svg/g), code).toHaveLength(1)
+      expect(html).toMatch(/aria-label="학생용 수업 주소"/)
+      expect(html).toContain(classLinkUrl(PROD, saved)!.replace(/&/g, '&amp;'))
+      expect(html).not.toMatch(/전문가 검토용/)
+    }
+  })
+  test('교사 화면은 고르는 중인 오늘 세션(form)으로 주소 자리를 그리고, REH-EXPERT 안내는 과제 칸이 이 기기용이라고 알린다', () => {
     const src = readFileSync('src/screens/TeacherPanel.tsx', 'utf8')
-    expect(src).toMatch(/\{isExpertSession\(form\.sessionCode\) && <ExpertLinksCard base=\{`\$\{window\.location\.origin\}\$\{window\.location\.pathname\}`\} \/>\}/)
+    expect(src).toMatch(/<TeacherLinkCards sessionCode=\{form\.sessionCode\} preset=\{preset\} base=\{`\$\{window\.location\.origin\}\$\{window\.location\.pathname\}`\} \/>/)
+    expect(src).not.toMatch(/<ClassLinkCard /)
+    expect(src).not.toMatch(/<ExpertLinksCard /)
+    expect(src).toMatch(/아래 과제 사례·차시·도움 방식은 이 기기에서 해 볼 때만 쓰입니다/)
   })
 })
 
@@ -245,5 +271,20 @@ describe('스냅샷·서버 허용 목록·AI 세션 표', () => {
     expect(sql).toMatch(/\('REH-EXPERT', 'REH-EXPERT', 'lesson1-2', true, 20, 300, true\)/)
     expect(sql).toMatch(/on conflict \(session_code\) do nothing;/)
     expect(sql).not.toMatch(/\b(update|delete|drop|alter|grant|policy)\b/i)
+  })
+})
+
+describe('같은 탭에서 수업 주소를 바꿔 열면 다시 읽는다(# 값만 바뀌면 페이지가 다시 열리지 않음)', () => {
+  test('isClassLinkHref: # 뒤가 수업 주소 형식(v=)일 때만 참', () => {
+    expect(isClassLinkHref(URL_1)).toBe(true)
+    expect(isClassLinkHref(URL_2)).toBe(true)
+    expect(isClassLinkHref(`${PROD}#v=9&s=X`)).toBe(true) // 판이 다른 주소도 다시 읽어 시작 화면이 '읽지 못했어요'를 보이게
+    expect(isClassLinkHref(`${PROD}?q=high#v=1&s=REH-EXPERT`)).toBe(true)
+    for (const href of [PROD, `${PROD}#`, `${PROD}#top`, `${PROD}#version`, `${PROD}#s=REH-EXPERT&v=1`, `${PROD}?v=1`]) expect(isClassLinkHref(href), href).toBe(false)
+  })
+  test('main.tsx: hashchange에서 새 주소가 수업 주소면 페이지를 다시 읽는다(그래야 takeClassLink가 다시 돈다)', () => {
+    const main = readFileSync('src/main.tsx', 'utf8')
+    expect(main).toMatch(/window\.addEventListener\('hashchange', \(e\) => \{ if \(isClassLinkHref\(e\.newURL\)\) window\.location\.reload\(\) \}\)/)
+    expect(main.indexOf("addEventListener('hashchange'")).toBeGreaterThan(main.indexOf('const classLink = takeClassLink('))
   })
 })

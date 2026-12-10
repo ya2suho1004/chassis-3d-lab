@@ -63,6 +63,15 @@ export function readClassLink(href: string, knownCaseIds: string[]): ClassLinkRe
   return preset ? { kind: 'ok', preset } : { kind: 'bad', reason: 'value' }
 }
 
+/**
+ * 주소의 # 뒤가 수업 주소 형식(v=로 시작)인가. 같은 탭에서 수업 주소를 바꿔 열면 # 값만 바뀌어 페이지가 다시 열리지 않으므로,
+ * main.tsx가 hashchange에서 이 값이 참이면 다시 읽는다(앱이 열릴 때 takeClassLink가 다시 돈다). 판이 달라도 참 — 다시 읽어 시작 화면이 안내한다
+ */
+export function isClassLinkHref(href: string): boolean {
+  const at = href.indexOf('#')
+  return at >= 0 && href.slice(at + 1).startsWith('v=')
+}
+
 export type ClassLinkTaken = { kind: 'none' } | { kind: 'ok'; preset: TeacherPreset; saved: boolean } | Extract<ClassLinkRead, { kind: 'bad' }>
 
 /**

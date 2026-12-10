@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { CLASS_LINK_MAX, classLinkUrl } from '../app/classLink'
 import { expertLinkUrls } from '../app/expertLinks'
+import { isExpertSession } from '../app/sessions'
 import type { TeacherPreset } from '../app/teacherPreset'
 import { qrMatrix, qrPath } from '../teacher/qr'
 
@@ -62,4 +63,9 @@ export function ExpertLinksCard({ base }: { base: string }) {
       <p className="small">체험 기록은 체험한 기기에만 남고 자동으로 보내지 않습니다. 연구 자료에 쓰지 않습니다(researchEligible=false). AI 교관에게 한 질문은 서버 대화 기록에 REH-EXPERT 세션·가상 코드로 남고, ② 수업 중의 대화 보기에서 이 세션만 따로 볼 수 있습니다.</p>
     </section>
   )
+}
+
+/** 교사 화면 ① 수업 전의 주소 자리. 고르는 중인 오늘 세션이 전문가 검토면 전문가 주소 두 개만(저장된 설정의 주소는 숨겨 QR이 섞이지 않게), 그 밖은 저장된 설정의 주소 */
+export function TeacherLinkCards({ sessionCode, preset, base }: { sessionCode: string; preset: TeacherPreset | null; base: string }) {
+  return isExpertSession(sessionCode) ? <ExpertLinksCard base={base} /> : <ClassLinkCard preset={preset} base={base} />
 }
