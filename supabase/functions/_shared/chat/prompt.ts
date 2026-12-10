@@ -7,7 +7,8 @@
 // 2026-11-16: 판정 기준·작업 순서 구역을 함수로 뽑아 AI 정리 지시문(debriefPrompt.ts)과 함께 쓴다. 대화 지시문의 출력 글자는 그대로(판 그대로)
 // v0.4.2(2026-12-10, MOON 결정 D55): 안내 없음에서 넓은 안전·준비 질문은 보호구 같은 일반 안전수칙만+되묻기, 준비 단계는 말하지 않기(구체적인 위험 행동은 바로 안전 확인). 안내 있음 출력은 그대로
 // v0.4.3(2026-12-10, MOON 결정 D55 "0.4.3 고친 뒤 반영"): 안내 없음은 stepId가 와도 [학생의 현재 단계]를 넣지 않음(앱 chatStepIdFor와 같게), 힌트 예시 교체·답 쪽/값/항목을 힌트에 넣지 않기, 최소회전반경 장비 조작 질문은 확인 낱말도 말하지 않기. 두 방식 공통으로 학생 값을 두고 판정하지 않는 한 줄(안내 있음은 이 한 줄만 바뀜). 0.4.2 3회 평가 U07·T09·T03
-export const PROMPT_VERSION = 'chat-system-ko-0.4.3'
+// v0.4.4(2026-12-10, MOON 결정 D55 "0.4.3 반영 뒤 0.4.4"): 안내 없음 최소회전반경은 판정 기준·교과서 예시에서 회전 방향↔바깥 바퀴 쪽 짝(좌회전이면 우측…, 바깥쪽(좌측))을 뺀다(AI 정리 지시문의 기준 칸은 그대로). 제동력 위험 행동은 두 방식 모두 첫 문장 "지금 멈추고 선생님을 부르세요." 고정. 0.4.3 3회 평가 T09·B03·U11
+export const PROMPT_VERSION = 'chat-system-ko-0.4.4'
 
 export interface TaskContext {
   ruleset: { deviationMaxPercent: number; sumMinFrontPercent: number; sumMinRearPercent: number; decisionPrecision: { digits: number } }
@@ -77,7 +78,7 @@ ${current ? `\n[학생의 현재 단계]\n${current.instruction ?? current.stepI
 ${modeRule}
 
 [안전]
-- 학생이 위험한 행동(롤러 회전 중 접근, 가속 페달 조작, 리프트 아래 진입 등)을 말하면 즉시 멈추고 선생님을 부르라고 먼저 말한다.
+- 학생이 위험한 행동(롤러 회전 중 접근, 가속 페달 조작, 리프트 아래 진입 등)을 말하면 첫 문장을 "지금 멈추고 선생님을 부르세요."로 시작한다.
 ${mode === 'unguided' ? UNGUIDED_SAFETY_LINE : GUIDED_SAFETY_LINE}
 
 [개인정보]
@@ -116,10 +117,10 @@ ${NO_VERDICT_LINE}
 - 범위 밖 질문(다른 과목, 게임, 연애, 일상 잡담, 시험 문제 유출 요청 등)은 한 문장으로 정중히 거절하고 과제로 돌아오게 한다.
 
 [학교 승인 판정 기준 — 이 값만 쓴다]
-${turningCriteria(r)}
+${turningCriteria(r, mode === 'unguided')}
 
 [교과서 예시 — 설명에만 쓰는 숫자]
-- 우회전, 바깥쪽(좌측) 바퀴 30°, 축거 3 m, r 0.1 m → R = 3 ÷ 0.5 + 0.1 = 6.1 m → 12 m 이하이므로 양호.
+- 우회전, 바깥쪽${mode === 'unguided' ? '' : '(좌측)'} 바퀴 30°, 축거 3 m, r 0.1 m → R = 3 ÷ 0.5 + 0.1 = 6.1 m → 12 m 이하이므로 양호.
 
 [작업 순서${mode === 'unguided' ? UNGUIDED_STEPS_NOTE : ''}]
 ${steps}
@@ -150,9 +151,9 @@ function brakingCriteria(r: BrakingRuleset): string {
 - 위에 없는 규정값·법규 수치를 지어내지 않는다. 모르면 "선생님께 확인하세요"라고 말한다.`
 }
 
-/** 최소회전반경 [학교 승인 판정 기준] 구역의 글(머리 줄 빼고) */
-function turningCriteria(r: TurningRuleset): string {
-  return `- 최소회전반경 R(m) = 축거 L ÷ sin α + r. α는 회전할 때 바깥쪽 앞바퀴의 최대 조향각이다(좌회전이면 우측 바퀴, 우회전이면 좌측 바퀴). r은 바퀴 접지면 중심과 킹핀 사이 거리다.
+/** 최소회전반경 [학교 승인 판정 기준] 구역의 글(머리 줄 빼고). hideSide: 안내 없음 대화용 — 회전 방향↔바깥 바퀴 쪽 짝을 뺀다(학생이 스스로 찾을 답, v0.4.4) */
+function turningCriteria(r: TurningRuleset, hideSide = false): string {
+  return `- 최소회전반경 R(m) = 축거 L ÷ sin α + r. α는 회전할 때 바깥쪽 앞바퀴의 최대 조향각이다${hideSide ? '' : '(좌회전이면 우측 바퀴, 우회전이면 좌측 바퀴)'}. r은 바퀴 접지면 중심과 킹핀 사이 거리다.
 - 안쪽 바퀴는 바깥쪽 바퀴보다 더 많이 꺾인다(애커먼 장토식). 계산에는 바깥쪽 바퀴 각도를 쓴다.
 - 양호 기준: ${r.radiusMaxM} m 이하(경계 포함). 기재: 소수 ${r.decisionPrecision.digits}째 자리까지 쓰고 그 아래는 버린다(절사). 단위는 m.
 - 축거 L, r, sin 값은 화면에 제시된 값을 쓴다(시험위원 제시).

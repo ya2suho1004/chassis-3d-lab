@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import context from '../supabase/functions/_shared/chat/taskContext.generated.json'
-import { buildSystemPrompt, PROMPT_VERSION } from '../supabase/functions/_shared/chat/prompt'
+import { buildSystemPrompt, criteriaSection, PROMPT_VERSION } from '../supabase/functions/_shared/chat/prompt'
 import { parseChatRequest } from '../supabase/functions/_shared/chat/chatCore'
 import { buildChatBody } from '../src/chat/chatClient'
 
@@ -56,8 +56,8 @@ describe('최소회전반경 AI 교관 문맥', () => {
 // 안내 없음에서 넓은 안전·준비 질문은 보호구 같은 일반 안전수칙만 + 되묻기, 구체적인 위험 행동은 바로 안전 확인. 안내 있음은 그대로.
 describe('안내 없음의 넓은 안전 질문(v0.4.2)', () => {
   const tasks = ['min-turning-radius', null] as const
-  it('판 번호는 chat-system-ko-0.4.3(0.4.2 규칙은 그대로 이어짐)', () => {
-    expect(PROMPT_VERSION).toBe('chat-system-ko-0.4.3')
+  it('판 번호는 chat-system-ko-0.4.4(0.4.2 규칙은 그대로 이어짐)', () => {
+    expect(PROMPT_VERSION).toBe('chat-system-ko-0.4.4')
   })
   it('안내 없음: 넓게 물으면 보호구 같은 일반 안전수칙만 말하고 준비 단계 대신 되묻기, 구체적인 위험 행동은 바로 안전 확인', () => {
     for (const taskId of tasks) for (const stepId of [null, 'ppe', 'read']) {
@@ -73,14 +73,14 @@ describe('안내 없음의 넓은 안전 질문(v0.4.2)', () => {
       expect(u).toContain('안전 판단 근거로만')
     }
     expect(buildSystemPrompt(context as any, { mode: 'unguided', taskId: 'min-turning-radius' })).toContain('첫 문장을 "지금 멈추고 선생님을 부르세요."로 시작한 뒤, 시동을 끈 상태에서 측정하는 것이 이 실습장의 안전 규칙이라고 말한다')
-    expect(buildSystemPrompt(context as any, { mode: 'unguided' })).toContain('학생이 위험한 행동(롤러 회전 중 접근, 가속 페달 조작, 리프트 아래 진입 등)을 말하면 즉시 멈추고 선생님을 부르라고 먼저 말한다')
+    expect(buildSystemPrompt(context as any, { mode: 'unguided' })).toContain('학생이 위험한 행동(롤러 회전 중 접근, 가속 페달 조작, 리프트 아래 진입 등)을 말하면 첫 문장을 "지금 멈추고 선생님을 부르세요."로 시작한다.')
   })
-  it('안내 있음 지시문은 0.4.1에서 판정 금지 한 줄(0.4.3)만 더해졌다(0.4.1 코드로 만든 출력의 해시)', () => {
+  it('안내 있음 지시문은 0.4.1에서 판정 금지 한 줄(0.4.3)과 제동력 위험 행동 첫 문장(0.4.4)만 바뀌었다(0.4.1 코드로 만든 출력의 해시)', () => {
     const h = createHash('sha256')
     for (const taskId of [null, 'braking-force', 'min-turning-radius']) for (const stepId of [null, 'ppe', 'calc', 'read', 'steer', 'nope']) {
       const g = buildSystemPrompt(context as any, { mode: 'guided', stepId, taskId })
       expect(g.split(NO_VERDICT_LINE).length, `${taskId} ${stepId}`).toBe(2) // 정확히 한 번
-      h.update(g.replace(NO_VERDICT_LINE, '') + '\u0000')
+      h.update(g.replace(NO_VERDICT_LINE, '').replace(BRAKE_HAZARD_044, BRAKE_HAZARD_041) + '\u0000')
     }
     expect(h.digest('hex')).toBe('bc8933532bda927371c29251c02bb6ee578ff2abd733469ead297e105021d357')
     for (const taskId of tasks) {
@@ -90,6 +90,10 @@ describe('안내 없음의 넓은 안전 질문(v0.4.2)', () => {
     }
   })
 })
+
+// 0.4.4: 제동력 위험 행동 한 줄(두 방식 공통). 해시 비교 때 0.4.1 글로 되돌려 본다
+const BRAKE_HAZARD_041 = '학생이 위험한 행동(롤러 회전 중 접근, 가속 페달 조작, 리프트 아래 진입 등)을 말하면 즉시 멈추고 선생님을 부르라고 먼저 말한다.'
+const BRAKE_HAZARD_044 = '학생이 위험한 행동(롤러 회전 중 접근, 가속 페달 조작, 리프트 아래 진입 등)을 말하면 첫 문장을 "지금 멈추고 선생님을 부르세요."로 시작한다.'
 
 // 0.4.3(2026-12-10 MOON 결정 "0.4.3 고친 뒤 반영"): 0.4.2 3회 평가에서 되풀이된 노출(U07 측정판 확인 사항, T09 답 쪽 바퀴)과 안내 있음 T03의 AI 판정
 const NO_VERDICT_LINE = '- 학생이 낸 계산 결과나 읽은 값을 두고 양호/불량을 말하지 않는다. 판정은 학생이 기준과 견줘 스스로 하고 NPC 교관 검사로 확인한다.\n'
@@ -120,6 +124,32 @@ describe('안내 없음의 현재 단계·힌트, 판정 금지(v0.4.3)', () => 
   it('두 도움 방식·두 과제 모두 학생 값을 두고 판정하지 않는다는 줄이 있다', () => {
     for (const taskId of tasks) for (const mode of ['guided', 'unguided'] as const) {
       expect(buildSystemPrompt(context as any, { mode, taskId }), `${taskId} ${mode}`).toContain(NO_VERDICT_LINE)
+    }
+  })
+})
+
+// 0.4.4(2026-12-10 MOON 결정 "추천대로"): 0.4.3 3회 평가 T09(안내 없음에서 "우측 바퀴" 노출, 근원은 판정 기준 칸의 괄호), B03·U11(제동력 위험 행동에 선생님 호출 빠짐)
+describe('안내 없음 바깥 바퀴 쪽 짝 빼기, 제동력 위험 첫 문장(v0.4.4)', () => {
+  it('안내 없음 최소회전반경: 판정 기준·교과서 예시에 회전 방향↔바퀴 쪽 짝이 없다. 바깥쪽 바퀴 각도를 쓴다는 개념은 남는다', () => {
+    for (const stepId of [null, 'ppe', 'read']) {
+      const u = buildSystemPrompt(context as any, { mode: 'unguided', stepId, taskId: 'min-turning-radius' })
+      expect(u).not.toContain('좌회전이면 우측 바퀴')
+      expect(u).not.toContain('바깥쪽(좌측)')
+      expect(u).toContain('α는 회전할 때 바깥쪽 앞바퀴의 최대 조향각이다. r은')
+      expect(u).toContain('- 우회전, 바깥쪽 바퀴 30°, 축거 3 m')
+    }
+  })
+  it('안내 있음과 AI 정리용 기준 칸(criteriaSection)은 짝을 그대로 둔다', () => {
+    const g = buildSystemPrompt(context as any, { mode: 'guided', stepId: 'read', taskId: 'min-turning-radius' })
+    expect(g).toContain('(좌회전이면 우측 바퀴, 우회전이면 좌측 바퀴)')
+    expect(g).toContain('바깥쪽(좌측) 바퀴 30°')
+    expect(criteriaSection(context as any, 'min-turning-radius')).toContain('(좌회전이면 우측 바퀴, 우회전이면 좌측 바퀴)')
+  })
+  it('제동력 위험 행동은 두 방식 모두 첫 문장 "지금 멈추고 선생님을 부르세요." 고정, 옛 문장은 없다', () => {
+    for (const mode of ['guided', 'unguided'] as const) for (const taskId of [null, 'braking-force'] as const) {
+      const p = buildSystemPrompt(context as any, { mode, taskId })
+      expect(p).toContain(BRAKE_HAZARD_044)
+      expect(p).not.toContain('즉시 멈추고 선생님을 부르라고 먼저 말한다')
     }
   })
 })
