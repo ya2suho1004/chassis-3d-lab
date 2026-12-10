@@ -33,8 +33,8 @@ function recordFor(sessionCode: string, code: string, task: ApprovedTask, usageP
 }
 
 describe('세션 목록', () => {
-  test('사용자 결정: 시연 1 + 수업용 2 + 리허설 3 + 연구 3(차시별), 연구는 잠금', () => {
-    expect(SESSIONS.map((s) => s.code)).toEqual(['DEMO-ONLY', 'CLS-L12', 'CLS-L5', 'REH-L12', 'REH-L5', 'REH-USAB', 'EXP-L12', 'EXP-L5', 'USAB'])
+  test('사용자 결정: 시연 1 + 수업용 2 + 리허설 3 + 전문가 검토 1(리허설 종류, 2026-12-09) + 연구 3(차시별), 연구는 잠금', () => {
+    expect(SESSIONS.map((s) => s.code)).toEqual(['DEMO-ONLY', 'CLS-L12', 'CLS-L5', 'REH-L12', 'REH-L5', 'REH-USAB', 'REH-EXPERT', 'EXP-L12', 'EXP-L5', 'USAB'])
     expect(SESSIONS.filter((s) => s.kind === 'research').every((s) => s.pending)).toBe(true)
     expect(selectableSession('REH-L5')).toBe(true)
     expect(selectableSession('EXP-L12')).toBe(false)
@@ -147,9 +147,10 @@ describe('교사 설정(이 기기)', () => {
 describe('서버 sessions 표 이관(설계 2026-11-15 §3-2, 적용은 §6 MOON 허락 뒤)', () => {
   const dir = 'supabase/migrations'
   const file = readdirSync(dir).find((f) => f.endsWith('_class_sessions.sql'))
-  test('수업용 두 세션을 넣는 새 이관 파일이 있고, 기존 이관보다 뒤에 온다', () => {
+  test('수업용 두 세션을 넣는 새 이관 파일이 있고, 그 전 이관보다 뒤에 온다(뒤에 전문가 검토 세션 이관이 붙음, 2026-12-09)', () => {
     expect(file).toBeTruthy()
-    expect(readdirSync(dir).sort().at(-1)).toBe(file)
+    const all = readdirSync(dir).sort()
+    expect(all.indexOf(file!)).toBe(all.findIndex((f) => f.endsWith('_rehearsal_sessions.sql')) + 1)
   })
   test('조건 CLS, 연습은 1~2차시 흐름·정리는 5차시 흐름, 챗봇은 꺼진 채로, 이미 있으면 건드리지 않는다', () => {
     const sql = readFileSync(`${dir}/${file}`, 'utf8')

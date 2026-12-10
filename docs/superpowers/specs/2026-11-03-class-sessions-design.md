@@ -15,6 +15,7 @@
 | REH-L12 | REH | 리허설 | preview | guided | 사용 가능(D-xx만) |
 | REH-L5 | REH | 리허설 | review | unguided | 사용 가능(D-xx만) |
 | REH-USAB | REH-USAB | 리허설 | other | 고름 | 사용 가능(D-xx만) |
+| REH-EXPERT | REH-EXPERT | 리허설(전문가 검토) | 고름(주소가 정함) | 고름(주소가 정함) | 사용 가능(D-xx만, 2026-12-09 추가 — 설계 `2026-12-09-expert-review-session-design.md`) |
 | EXP-L12 | EXP | 연구 | preview | guided | **잠금(IRB 승인 후)** |
 | EXP-L5 | EXP | 연구 | review | unguided | **잠금** |
 | USAB | USAB | 연구 | other | 고름 | **잠금** |

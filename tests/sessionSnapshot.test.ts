@@ -13,23 +13,24 @@ import type { ApprovedTask } from '../src/domain/types'
 import { loadGs, fakeUtilities } from './helpers/gs'
 
 describe('시연 스냅샷 목록', () => {
-  test('모든 스냅샷이 계약을 통과하고 ID가 유일하다(156 = 시연 72[과제2×사례2×모드2×시점3×방향3] + 리허설 48[사례4×방향3×(L12 1+L5 1+사용성 모드2)] + 수업용 36[사례4×방향3×(L12 모드2+L5 1)])', () => {
+  test('모든 스냅샷이 계약을 통과하고 ID가 유일하다(228 = 시연 72[과제2×사례2×모드2×시점3×방향3] + 리허설 48[사례4×방향3×(L12 1+L5 1+사용성 모드2)] + 수업용 36[사례4×방향3×(L12 모드2+L5 1)] + 전문가 검토 72[사례4×모드2×시점3×방향3])', () => {
     const ajv = new Ajv({ allErrors: true, strict: false }); addFormats(ajv); ajv.addSchema(recordSchema as object)
     const v = ajv.compile(schema as object)
     for (const s of snapshots) expect(v(s), JSON.stringify(v.errors?.slice(0, 2))).toBe(true)
-    expect(snapshots).toHaveLength(156)
-    expect(new Set(snapshots.map((s) => s.sessionSnapshotId)).size).toBe(156)
+    expect(snapshots).toHaveLength(228)
+    expect(new Set(snapshots.map((s) => s.sessionSnapshotId)).size).toBe(228)
     expect(snapshots.filter((s) => s.sessionCode === 'DEMO-ONLY')).toHaveLength(72)
     expect(snapshots.filter((s) => s.sessionCode === 'DEMO-ONLY' && s.taskId === 'min-turning-radius')).toHaveLength(36)
     expect(snapshots.filter((s) => s.sessionCode === 'CLS-L12')).toHaveLength(24)
     expect(snapshots.filter((s) => s.sessionCode === 'CLS-L5')).toHaveLength(12)
+    expect(snapshots.filter((s) => s.sessionCode === 'REH-EXPERT')).toHaveLength(72)
     expect(snapshots.filter((s) => s.sessionCode.startsWith('CLS-')).every((s) => s.classConditionCode === 'CLS')).toBe(true)
     expect(snapshots.every((s) => s.configurationApproval.taskApproved === false && s.configurationApproval.rulesetApproved === true && s.runPurpose === 'demo')).toBe(true)
   })
-  test('수신점 허용 목록(DemoSnapshots.gs)은 앱 스냅샷 156개와 fixture 1개를 담는다', () => {
+  test('수신점 허용 목록(DemoSnapshots.gs)은 앱 스냅샷 228개와 fixture 1개를 담는다', () => {
     const gs = loadGs(['DemoSnapshots.gs'], { Utilities: fakeUtilities })
     const ids = Object.keys(gs.ALLOWED_SNAPSHOTS)
-    expect(ids).toHaveLength(157)
+    expect(ids).toHaveLength(229)
     for (const s of snapshots) expect(gs.ALLOWED_SNAPSHOTS[s.sessionSnapshotId].snapshot).toEqual(s)
   })
   test('허용 코드 형식은 세션 종류별: 수업용은 학번 네 자리, 시연·리허설은 D-두 자리(설계 2026-11-15 §3-2)', () => {
@@ -42,8 +43,9 @@ describe('시연 스냅샷 목록', () => {
   test('원장은 덧붙이기만: 수업용 이전 120개 항목은 그대로 활성이고 앞자리를 지킨다', () => {
     const before = ledger.entries.slice(0, 120)
     expect(before.every((e) => !e.snapshot.sessionCode.startsWith('CLS-') && e.status === 'active')).toBe(true)
-    expect(ledger.entries.slice(120).map((e) => e.snapshot.sessionCode).every((c) => c.startsWith('CLS-'))).toBe(true)
-    expect(ledger.entries).toHaveLength(156)
+    expect(ledger.entries.slice(120, 156).map((e) => e.snapshot.sessionCode).every((c) => c.startsWith('CLS-'))).toBe(true)
+    expect(ledger.entries.slice(156).map((e) => e.snapshot.sessionCode).every((c) => c === 'REH-EXPERT')).toBe(true) // 전문가 검토(2026-12-09) 덧붙이기
+    expect(ledger.entries).toHaveLength(228)
   })
 })
 

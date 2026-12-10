@@ -47,8 +47,10 @@ describe('교사 화면 연결과 글', () => {
   const before = src.slice(src.indexOf("tab === 'before'"), src.indexOf("tab === 'during'"))
   const after = src.slice(src.indexOf("tab === 'after'"))
 
-  test('① 수업 전에 저장한 설정으로 주소 칸을 붙인다(이 화면의 주소를 바탕으로)', () => {
-    expect(before).toMatch(/<ClassLinkCard preset=\{preset\} base=\{`\$\{window\.location\.origin\}\$\{window\.location\.pathname\}`\} \/>/)
+  test('① 수업 전에 저장한 설정으로 주소 칸을 붙인다(이 화면의 주소를 바탕으로). 전문가 검토 세션을 고른 동안만 전문가 주소로 바뀐다(2026-12-10, tests/expertSession)', () => {
+    expect(before).toMatch(/<TeacherLinkCards sessionCode=\{form\.sessionCode\} preset=\{preset\} base=\{`\$\{window\.location\.origin\}\$\{window\.location\.pathname\}`\} \/>/)
+    const card = fs.readFileSync('src/screens/ClassLinkCard.tsx', 'utf8')
+    expect(card).toMatch(/isExpertSession\(sessionCode\) \? <ExpertLinksCard base=\{base\} \/> : <ClassLinkCard preset=\{preset\} base=\{base\} \/>/)
   })
 
   test('‘학생이 바꾸지 못하게’ 체크는 없다(늘 막힘)', () => {
