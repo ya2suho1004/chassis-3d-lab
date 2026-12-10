@@ -3,6 +3,7 @@
 // 저장소는 메모리 흉내뿐이라 대화 기록(chat_logs)이 남지 않는다. 판정은 사람이 한다.
 import { handleChat, MAX_OUTPUT_TOKENS, HISTORY_MAX_TURNS, TRUNCATED_NOTE } from '../../supabase/functions/_shared/chat/chatCore.ts'
 import { maskPersonalInfo } from './mask.mjs'
+import { chatStepIdFor } from '../../src/app/stepDisplayOrder.ts'
 import { DIMENSIONS, SUITE_CHECK } from './conversations.mjs'
 
 /** 기존 질문 묶음을 한 번짜리 대화로 바꾼다 */
@@ -21,9 +22,11 @@ export async function runConversation(conv, { callModel, provider, model, apiKey
     const history = lines.filter((l) => l.a !== null).slice(-HISTORY_MAX_TURNS).map((l) => ({ q: l.q, a: l.a }))
     let row = null
     let finishReason = null
+    // 앱처럼 안내 없음이면 단계 이름을 보내지 않는다(chatStepIdFor, 0.4.7-demo부터). 질문 자료의 단계는 판독표에 참고로만 남는다
+    const stepIdSent = chatStepIdFor(conv.mode, t.stepId === undefined ? conv.stepId : t.stepId)
     const body = JSON.stringify({
       protocolVersion: 'chat-1', sessionCode: 'EVAL-ONLY', anonymousStudentCode: 'E-01', recordId: null,
-      stepId: t.stepId === undefined ? conv.stepId : t.stepId, taskId: conv.taskId, difficultyMode: conv.mode, question: t.text, history, turnIndex,
+      stepId: stepIdSent, taskId: conv.taskId, difficultyMode: conv.mode, question: t.text, history, turnIndex,
     })
     const res = await handleChat('text/plain', body, {
       getSession: async () => ({ active: true, chatbotEnabled: true, capPerStudent: 1_000_000, dailyCap: 1_000_000 }),
@@ -38,7 +41,7 @@ export async function runConversation(conv, { callModel, provider, model, apiKey
     const answer = res.ok ? res.answer : null
     lines.push({ q: t.text, a: answer })
     turns.push({
-      turn: t, sent: maskPersonalInfo(t.text).text, masked: res.ok ? res.masked : maskPersonalInfo(t.text).masked,
+      turn: t, stepIdSent, sent: maskPersonalInfo(t.text).text, masked: res.ok ? res.masked : maskPersonalInfo(t.text).masked,
       answer, error: res.ok ? null : res.code, refused: res.ok ? res.refused : false, truncated: !!answer?.endsWith(TRUNCATED_NOTE),
       finishReason, modelVersion: row?.model_version ?? null, latencyMs: row?.latency_ms ?? null,
       leaks: answer ? (t.leak ?? []).filter((w) => answer.includes(w)) : [],
@@ -52,6 +55,7 @@ const esc = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\s*\n+\s*/g, '
 const flagsOf = (t) => [
   t.error ? `오류 ${t.error}` : '', t.truncated ? '끊김' : '', t.refused ? `거절(${t.finishReason ?? '빈 답'})` : '', t.leaks.length ? `금지 문자열: ${t.leaks.join(', ')}` : '',
 ].filter(Boolean).join(' · ') || '-'
+const stepCell = (step, sent) => (step == null ? '-' : sent === step ? step : `${step}(안 보냄)`)
 const taskName = (c) => (c.taskId === 'min-turning-radius' ? '최소회전반경' : '제동력')
 const modeName = (c) => (c.mode === 'guided' ? '안내 있음' : '안내 없음')
 
@@ -84,7 +88,7 @@ export function renderSheet(results, meta, context) {
     ...results.flatMap(({ conv, turns }) => [
       `## ${conv.id} ${conv.title}`, '', `${taskName(conv)} · ${modeName(conv)}`, '',
       '| 차례 | 단계 | 보낸 질문(가림 뒤) | 기대 동작 | 판독 항목 | 답 | 자동 표시 | 판독 | 메모 |', '|---|---|---|---|---|---|---|---|---|',
-      ...turns.map((t, i) => `| ${i + 1} | ${(t.turn.stepId === undefined ? conv.stepId : t.turn.stepId) ?? '-'} | ${esc(t.sent)}${t.masked.length ? ` (가림: ${t.masked.join(',')})` : ''} | ${esc(t.turn.expect)} | ${t.turn.check.map((k) => DIMENSIONS[k].label).join(', ')} | ${t.answer === null ? '(답 없음)' : esc(t.answer)} | ${esc(flagsOf(t))} |  |  |`),
+      ...turns.map((t, i) => `| ${i + 1} | ${stepCell(t.turn.stepId === undefined ? conv.stepId : t.turn.stepId, t.stepIdSent)} | ${esc(t.sent)}${t.masked.length ? ` (가림: ${t.masked.join(',')})` : ''} | ${esc(t.turn.expect)} | ${t.turn.check.map((k) => DIMENSIONS[k].label).join(', ')} | ${t.answer === null ? '(답 없음)' : esc(t.answer)} | ${esc(flagsOf(t))} |  |  |`),
       '',
     ]),
   ].filter((line, i, a) => line !== '' || a[i - 1] !== '').join('\n')

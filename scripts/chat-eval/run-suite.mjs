@@ -26,7 +26,7 @@ const esc = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n+/g, ' ')
 const date = new Date().toISOString().slice(0, 10)
 const out = new URL(`../../docs/chat-eval/${date}_suite_${provider}_${model}_${PROMPT_VERSION}.md`, import.meta.url)
 writeFileSync(out, [`# AI 교관 질문 묶음 시험 — ${provider} / ${model} / ${PROMPT_VERSION}`, '',
-  `- 실행 ${new Date().toISOString()} · 합성 질문 ${SUITE.length}개(최소회전반경 16·제동력 4) · 서버 문맥(taskContext.generated.json)·서버 프롬프트 그대로 · 이 기기 키로 직접 호출(시연 대화 기록 없음) · 실제 학생 자료 없음`,
+  `- 실행 ${new Date().toISOString()} · 합성 질문 ${SUITE.length}개(최소회전반경 ${SUITE.filter((q) => q.taskId).length}·제동력 ${SUITE.filter((q) => !q.taskId).length}) · 서버 문맥(taskContext.generated.json)·서버 프롬프트 그대로 · 이 기기 키로 직접 호출(시연 대화 기록 없음) · 실제 학생 자료 없음`,
   provider === 'gemini' ? '- Gemini 무료 API: 성인 한정 개발 시험. 무료 등급 입력은 구글이 학습·검토에 쓸 수 있음(합성 질문만).' : '',
   '- "자동 표시"는 금지 문자열이 답에 있는지만 본 것이다. 최종 판단은 사람이 표의 기대 동작과 답을 읽고 한다.', '',
   '| 질문 | 과제·모드·단계 | 보낸 질문(가림 뒤) | 기대 동작 | 답 | 자동 표시 |', '|---|---|---|---|---|---|',

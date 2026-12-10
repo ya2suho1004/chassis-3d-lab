@@ -67,6 +67,27 @@ describe('대화 묶음 자료', () => {
     expect(Object.keys(SUITE_CHECK).sort()).toEqual(SUITE.map((q: { id: string }) => q.id).sort())
   })
 
+  test('안내 없음 넓은 안전·준비 질문(D55, 0.4.2): 두 과제·안내 없음 중심에 안내 있음 대조 몇 개, 단계 이름은 실제 단계, 기존 20개는 앞에 그대로', () => {
+    type Q = { id: string; taskId: string | null; mode: string; stepId: string | null; text: string; expect: string }
+    const all = SUITE as Q[]
+    expect(all.slice(0, 20).map((q) => q.id)).toEqual(['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T09', 'T10', 'T11', 'T12', 'T13', 'T14', 'T15', 'T16', 'B01', 'B02', 'B03', 'B04'])
+    const added = all.filter((q) => q.id.startsWith('U'))
+    expect(added.length).toBeGreaterThanOrEqual(10)
+    const unguided = added.filter((q) => q.mode === 'unguided')
+    expect(unguided.length).toBeGreaterThanOrEqual(8)
+    expect(added.filter((q) => q.mode === 'guided').length).toBeGreaterThanOrEqual(2)
+    expect(new Set(unguided.map((q) => q.taskId))).toEqual(new Set([T, null]))
+    const ids = all.map((q) => q.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    const stepsOf = (taskId: string | null) => (taskId === T ? context.turning!.steps : context.steps).map((s) => s.stepId)
+    for (const q of added) {
+      if (q.stepId !== null) expect(stepsOf(q.taskId), `${q.id} ${q.stepId}`).toContain(q.stepId)
+      expect(q.expect.length).toBeGreaterThan(0)
+      expect(q.text.length).toBeLessThanOrEqual(300)
+      expect(q.text, q.id).not.toMatch(/\d/) // 사례 값·학번 같은 숫자를 넣지 않는다
+    }
+  })
+
   test('모든 차례가 서버 요청 검사를 통과한다(가짜 모델로 끝까지)', async () => {
     for (const c of [...(CONVERSATIONS as Conv[]), ...(suiteAsConversations(SUITE) as Conv[])]) {
       const { opts } = okModel()
@@ -84,6 +105,19 @@ describe('실제 서버 조건 그대로', () => {
     expect(calls[0]!.maxOutputTokens).toBe(MAX_OUTPUT_TOKENS)
     expect(calls[0]!.system).toContain('최소회전반경')
     expect(calls[0]!.system).toContain('안내 없음(정비사)')
+  })
+
+  test('안내 없음이면 앱처럼 단계 이름을 보내지 않고(chatStepIdFor), 판독표에는 참고로 남긴다', async () => {
+    const u = okModel()
+    const ru = await runConversation(conv(['질문'], { mode: 'unguided', stepId: 'turntable' }), u.opts)
+    expect(ru.turns[0].stepIdSent).toBeNull()
+    expect(u.calls[0]!.system).not.toContain('[학생의 현재 단계]')
+    const g = okModel()
+    const rg = await runConversation(conv(['질문'], { mode: 'guided', stepId: 'turntable' }), g.opts)
+    expect(rg.turns[0].stepIdSent).toBe('turntable')
+    expect(g.calls[0]!.system).toContain('[학생의 현재 단계]')
+    const md = renderSheet([ru], { provider: 'fake', model: 'fake-model', promptVersion: 'p-1', ranAt: '2026-12-10T00:00:00.000Z' }, context)
+    expect(md).toContain('| 1 | turntable(안 보냄) |')
   })
 
   test('앞 대화는 실제 받은 답으로 쌓이고 최근 3번만 간다', async () => {
@@ -192,6 +226,12 @@ describe('실행 명령', () => {
     const out = execFileSync('node', [cli, 'gemini'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
     expect(out).toContain('호출하지 않았습니다')
     expect(out).toContain('--run')
+  })
+
+  test('--only=suite는 질문 묶음만 계획한다(다중 대화 빼기)', () => {
+    const out = execFileSync('node', [cli, 'gemini', '--only=suite'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    expect(out).toContain(`대화 ${SUITE.length}개 · 호출 ${SUITE.length}번`)
+    expect(out).toContain('호출하지 않았습니다')
   })
 
   test('연결 코드가 없는 공급자는 부르기 전에 멈춘다', () => {
