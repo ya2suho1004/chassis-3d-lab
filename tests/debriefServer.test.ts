@@ -288,9 +288,14 @@ describe('지시문(debrief-ko-0.3.1)', () => {
     expect(criteriaSection(context, 'min-turning-radius')).toContain('최소회전반경 R(m) = 축거 L ÷ sin α + r')
   })
   test('대화 지시문의 출력은 한 글자도 바뀌지 않았다(구역을 함수로 뽑기 전 출력의 해시)', () => {
-    const h = createHash('sha256')
-    for (const taskId of [null, 'braking-force', 'min-turning-radius']) for (const mode of ['guided', 'unguided'] as const) for (const stepId of [null, 'ppe', 'calc', 'read', 'steer', 'nope']) h.update(buildSystemPrompt(context, { mode, stepId, taskId }) + '\u0000')
-    expect(h.digest('hex')).toBe('0aaf8f060055e83aaa93743eac3c2fff42149a89ec2a0d2d95859acc3519b91f')
+    // 0.4.1까지는 두 도움 방식을 한 해시(0aaf8f06…)로 봤다. 0.4.2(D55)에서 안내 없음 갈래만 일부러 바꿨으므로 둘로 나눈다.
+    const hashOf = (mode: 'guided' | 'unguided') => {
+      const h = createHash('sha256')
+      for (const taskId of [null, 'braking-force', 'min-turning-radius']) for (const stepId of [null, 'ppe', 'calc', 'read', 'steer', 'nope']) h.update(buildSystemPrompt(context, { mode, stepId, taskId }) + '\u0000')
+      return h.digest('hex')
+    }
+    expect(hashOf('guided')).toBe('bc8933532bda927371c29251c02bb6ee578ff2abd733469ead297e105021d357') // 0.4.1과 같음
+    expect(hashOf('unguided')).toBe('31e33c3bea9744940190d64c0d7a6a80880ddb1b5dc3788ebfe0e977c77e13a1') // 0.4.2
   })
 })
 

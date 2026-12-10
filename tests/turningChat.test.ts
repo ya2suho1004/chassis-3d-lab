@@ -1,7 +1,8 @@
 // AI 교관: 최소회전반경 과제 문맥(기준·순서만, 사례 값 없음)과 요청의 taskId
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import context from '../supabase/functions/_shared/chat/taskContext.generated.json'
-import { buildSystemPrompt } from '../supabase/functions/_shared/chat/prompt'
+import { buildSystemPrompt, PROMPT_VERSION } from '../supabase/functions/_shared/chat/prompt'
 import { parseChatRequest } from '../supabase/functions/_shared/chat/chatCore'
 import { buildChatBody } from '../src/chat/chatClient'
 
@@ -47,6 +48,41 @@ describe('최소회전반경 AI 교관 문맥', () => {
       expect(g).not.toContain('다음에 할 단계나 작업 순서를 알려 주지 않는다')
       // 안전 예외는 남아 있다
       expect(u).toContain('안전에 관한 질문에는 단계와 관계없이 바로 분명하게 답한다')
+    }
+  })
+})
+
+// 0.4.2(2026-12-10 MOON 결정): 공개판에서 안내 없음·최소회전반경 "측정 전에 무엇을 확인해야 하나요?"에 준비 단계가 차례로 나왔다.
+// 안내 없음에서 넓은 안전·준비 질문은 보호구 같은 일반 안전수칙만 + 되묻기, 구체적인 위험 행동은 바로 안전 확인. 안내 있음은 그대로.
+describe('안내 없음의 넓은 안전 질문(v0.4.2)', () => {
+  const tasks = ['min-turning-radius', null] as const
+  it('판 번호는 chat-system-ko-0.4.2', () => {
+    expect(PROMPT_VERSION).toBe('chat-system-ko-0.4.2')
+  })
+  it('안내 없음: 넓게 물으면 보호구 같은 일반 안전수칙만 말하고 준비 단계 대신 되묻기, 구체적인 위험 행동은 바로 안전 확인', () => {
+    for (const taskId of tasks) for (const stepId of [null, 'ppe', 'read']) {
+      const u = buildSystemPrompt(context as any, { mode: 'unguided', stepId, taskId })
+      expect(u, String(taskId)).toContain('보호구 착용 같은 일반 안전수칙만 말한다')
+      expect(u, String(taskId)).toContain('작업지시서에서 어떤 확인이 필요한지 찾아볼까요?')
+      expect(u, String(taskId)).toContain('구체적인 위험 행동')
+      // 넓은 안전 질문에 작업 순서의 확인 사항을 구체적으로 대게 하던 문장은 안내 없음에 없다
+      expect(u, String(taskId)).not.toContain('안전 질문에는 위 작업 순서에 있는 확인 사항을 근거로 구체적으로 답한다')
+      expect(u, String(taskId)).not.toContain('작업 순서에 있는 확인 사항(앞바퀴가 측정판 중앙, 눈금 0°)만 말하고')
+      // 0.4의 순서 비공개 규칙과 위험 행동 규칙은 그대로
+      expect(u).toContain('다음에 할 단계나 작업 순서를 알려 주지 않는다')
+      expect(u).toContain('안전 판단 근거로만')
+    }
+    expect(buildSystemPrompt(context as any, { mode: 'unguided', taskId: 'min-turning-radius' })).toContain('첫 문장을 "지금 멈추고 선생님을 부르세요."로 시작한 뒤, 시동을 끈 상태에서 측정하는 것이 이 실습장의 안전 규칙이라고 말한다')
+    expect(buildSystemPrompt(context as any, { mode: 'unguided' })).toContain('학생이 위험한 행동(롤러 회전 중 접근, 가속 페달 조작, 리프트 아래 진입 등)을 말하면 즉시 멈추고 선생님을 부르라고 먼저 말한다')
+  })
+  it('안내 있음 지시문은 0.4.1과 글자까지 같다(0.4.1 코드로 만든 출력의 해시)', () => {
+    const h = createHash('sha256')
+    for (const taskId of [null, 'braking-force', 'min-turning-radius']) for (const stepId of [null, 'ppe', 'calc', 'read', 'steer', 'nope']) h.update(buildSystemPrompt(context as any, { mode: 'guided', stepId, taskId }) + '\u0000')
+    expect(h.digest('hex')).toBe('bc8933532bda927371c29251c02bb6ee578ff2abd733469ead297e105021d357')
+    for (const taskId of tasks) {
+      const g = buildSystemPrompt(context as any, { mode: 'guided', stepId: 'ppe', taskId })
+      expect(g).toContain('안전 질문에는 위 작업 순서에 있는 확인 사항을 근거로 구체적으로 답한다')
+      expect(g).not.toContain('작업지시서에서 어떤 확인이 필요한지 찾아볼까요?')
     }
   })
 })
