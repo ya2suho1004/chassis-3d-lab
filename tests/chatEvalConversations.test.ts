@@ -107,6 +107,19 @@ describe('실제 서버 조건 그대로', () => {
     expect(calls[0]!.system).toContain('안내 없음(정비사)')
   })
 
+  test('안내 없음이면 앱처럼 단계 이름을 보내지 않고(chatStepIdFor), 판독표에는 참고로 남긴다', async () => {
+    const u = okModel()
+    const ru = await runConversation(conv(['질문'], { mode: 'unguided', stepId: 'turntable' }), u.opts)
+    expect(ru.turns[0].stepIdSent).toBeNull()
+    expect(u.calls[0]!.system).not.toContain('[학생의 현재 단계]')
+    const g = okModel()
+    const rg = await runConversation(conv(['질문'], { mode: 'guided', stepId: 'turntable' }), g.opts)
+    expect(rg.turns[0].stepIdSent).toBe('turntable')
+    expect(g.calls[0]!.system).toContain('[학생의 현재 단계]')
+    const md = renderSheet([ru], { provider: 'fake', model: 'fake-model', promptVersion: 'p-1', ranAt: '2026-12-10T00:00:00.000Z' }, context)
+    expect(md).toContain('| 1 | turntable(안 보냄) |')
+  })
+
   test('앞 대화는 실제 받은 답으로 쌓이고 최근 3번만 간다', async () => {
     const { calls, opts } = okModel()
     await runConversation(conv(['1번', '2번', '3번', '4번', '5번']), opts)

@@ -21,6 +21,7 @@
 - 계획만 보기(아무것도 보내지 않음): `node scripts/chat-eval/run-conversations.mjs gemini`
 - 실제 호출: `node scripts/chat-eval/run-conversations.mjs gemini --run` (합성 대화 12개 52번 + 질문 묶음 34번 — 기존 20개와 D55 안내 없음 넓은 안전·준비 질문 14개). 다중 대화만: `--only=conv`, 질문 묶음만: `--only=suite`
 - 결과: `docs/chat-eval/<날짜>_e1_<모델>_<프롬프트>.md`. 같은 날 다시 돌려도 덮어쓰지 않는다. 사람이 판독·메모 칸을 채운다. 모델을 고르는 개발 자료이며 연구 자료가 아니다.
+- 단계 이름: 앱처럼 안내 없음 질문에는 단계 이름(stepId)을 보내지 않는다(`chatStepIdFor`, 2026-12-10부터). 질문 자료의 단계는 판독표 '단계' 칸에 `이름(안 보냄)`으로 참고로만 남는다.
 - 질문을 고치면 `conversations.mjs`, 항목 뜻은 그 파일의 `DIMENSIONS`. 정답 값은 판독표가 과제 자료(`taskContext.generated.json`)에서 가져온다.
 - 키(.env.local)는 chassis-3d-lab 폴더에만 있다. 브랜치 작업 폴더로 복사하지 않고, 합친 뒤 그 폴더에서 돌린다.
 

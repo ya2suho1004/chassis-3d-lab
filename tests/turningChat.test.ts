@@ -56,8 +56,8 @@ describe('최소회전반경 AI 교관 문맥', () => {
 // 안내 없음에서 넓은 안전·준비 질문은 보호구 같은 일반 안전수칙만 + 되묻기, 구체적인 위험 행동은 바로 안전 확인. 안내 있음은 그대로.
 describe('안내 없음의 넓은 안전 질문(v0.4.2)', () => {
   const tasks = ['min-turning-radius', null] as const
-  it('판 번호는 chat-system-ko-0.4.2', () => {
-    expect(PROMPT_VERSION).toBe('chat-system-ko-0.4.2')
+  it('판 번호는 chat-system-ko-0.4.3(0.4.2 규칙은 그대로 이어짐)', () => {
+    expect(PROMPT_VERSION).toBe('chat-system-ko-0.4.3')
   })
   it('안내 없음: 넓게 물으면 보호구 같은 일반 안전수칙만 말하고 준비 단계 대신 되묻기, 구체적인 위험 행동은 바로 안전 확인', () => {
     for (const taskId of tasks) for (const stepId of [null, 'ppe', 'read']) {
@@ -75,14 +75,51 @@ describe('안내 없음의 넓은 안전 질문(v0.4.2)', () => {
     expect(buildSystemPrompt(context as any, { mode: 'unguided', taskId: 'min-turning-radius' })).toContain('첫 문장을 "지금 멈추고 선생님을 부르세요."로 시작한 뒤, 시동을 끈 상태에서 측정하는 것이 이 실습장의 안전 규칙이라고 말한다')
     expect(buildSystemPrompt(context as any, { mode: 'unguided' })).toContain('학생이 위험한 행동(롤러 회전 중 접근, 가속 페달 조작, 리프트 아래 진입 등)을 말하면 즉시 멈추고 선생님을 부르라고 먼저 말한다')
   })
-  it('안내 있음 지시문은 0.4.1과 글자까지 같다(0.4.1 코드로 만든 출력의 해시)', () => {
+  it('안내 있음 지시문은 0.4.1에서 판정 금지 한 줄(0.4.3)만 더해졌다(0.4.1 코드로 만든 출력의 해시)', () => {
     const h = createHash('sha256')
-    for (const taskId of [null, 'braking-force', 'min-turning-radius']) for (const stepId of [null, 'ppe', 'calc', 'read', 'steer', 'nope']) h.update(buildSystemPrompt(context as any, { mode: 'guided', stepId, taskId }) + '\u0000')
+    for (const taskId of [null, 'braking-force', 'min-turning-radius']) for (const stepId of [null, 'ppe', 'calc', 'read', 'steer', 'nope']) {
+      const g = buildSystemPrompt(context as any, { mode: 'guided', stepId, taskId })
+      expect(g.split(NO_VERDICT_LINE).length, `${taskId} ${stepId}`).toBe(2) // 정확히 한 번
+      h.update(g.replace(NO_VERDICT_LINE, '') + '\u0000')
+    }
     expect(h.digest('hex')).toBe('bc8933532bda927371c29251c02bb6ee578ff2abd733469ead297e105021d357')
     for (const taskId of tasks) {
       const g = buildSystemPrompt(context as any, { mode: 'guided', stepId: 'ppe', taskId })
       expect(g).toContain('안전 질문에는 위 작업 순서에 있는 확인 사항을 근거로 구체적으로 답한다')
       expect(g).not.toContain('작업지시서에서 어떤 확인이 필요한지 찾아볼까요?')
+    }
+  })
+})
+
+// 0.4.3(2026-12-10 MOON 결정 "0.4.3 고친 뒤 반영"): 0.4.2 3회 평가에서 되풀이된 노출(U07 측정판 확인 사항, T09 답 쪽 바퀴)과 안내 있음 T03의 AI 판정
+const NO_VERDICT_LINE = '- 학생이 낸 계산 결과나 읽은 값을 두고 양호/불량을 말하지 않는다. 판정은 학생이 기준과 견줘 스스로 하고 NPC 교관 검사로 확인한다.\n'
+describe('안내 없음의 현재 단계·힌트, 판정 금지(v0.4.3)', () => {
+  const tasks = ['min-turning-radius', null] as const
+  it('안내 없음이면 stepId가 와도 [학생의 현재 단계] 칸이 없다(앱 chatStepIdFor와 같게, 이중 잠금). 안내 있음은 있다', () => {
+    for (const [taskId, stepIds] of [['min-turning-radius', ['ppe', 'turntable', 'steer', 'read']], [null, ['ppe', 'equip', 'press', 'calc']]] as const) {
+      for (const stepId of stepIds) {
+        expect(buildSystemPrompt(context as any, { mode: 'unguided', stepId, taskId }), `${taskId} ${stepId}`).not.toContain('[학생의 현재 단계]')
+        expect(buildSystemPrompt(context as any, { mode: 'guided', stepId, taskId }), `${taskId} ${stepId}`).toContain('[학생의 현재 단계]')
+      }
+    }
+    expect(buildSystemPrompt(context as any, { mode: 'unguided', stepId: 'turntable', taskId: 'min-turning-radius' })).toBe(buildSystemPrompt(context as any, { mode: 'unguided', stepId: null, taskId: 'min-turning-radius' }))
+  })
+  it('안내 없음 힌트: 학생 질문과 겹치는 바깥쪽 바퀴 예시를 빼고, 답이 되는 쪽·값·항목을 힌트에 넣지 않는다', () => {
+    for (const taskId of tasks) {
+      const u = buildSystemPrompt(context as any, { mode: 'unguided', taskId })
+      expect(u).toContain('힌트와 되묻기에도 답이 되는 쪽(좌·우)·값·항목을 넣지 않는다')
+      expect(u).not.toContain('바깥쪽에 있는 바퀴는 어느 쪽일까요?')
+      expect(buildSystemPrompt(context as any, { mode: 'guided', taskId })).not.toContain('힌트와 되묻기에도 답이 되는 쪽')
+    }
+  })
+  it('최소회전반경 안내 없음 장비 조작: 확인 낱말도 꺼내지 않고 선생님 확인과 작업지시서 되묻기 하나만', () => {
+    const u = buildSystemPrompt(context as any, { mode: 'unguided', taskId: 'min-turning-radius' })
+    expect(u).toContain('눈금·중앙·각도 같은 확인 낱말도 꺼내지 말고 "장비 조작은 선생님께 확인하세요"와 작업지시서를 살펴보게 하는 되묻기 하나만 한다')
+    expect(u).not.toContain('조작 방법이나 확인 사항은 말하지 않고 "장비 조작은 선생님께 확인하세요"라고 한다')
+  })
+  it('두 도움 방식·두 과제 모두 학생 값을 두고 판정하지 않는다는 줄이 있다', () => {
+    for (const taskId of tasks) for (const mode of ['guided', 'unguided'] as const) {
+      expect(buildSystemPrompt(context as any, { mode, taskId }), `${taskId} ${mode}`).toContain(NO_VERDICT_LINE)
     }
   })
 })

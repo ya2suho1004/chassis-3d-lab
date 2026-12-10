@@ -289,13 +289,15 @@ describe('지시문(debrief-ko-0.3.1)', () => {
   })
   test('대화 지시문의 출력은 한 글자도 바뀌지 않았다(구역을 함수로 뽑기 전 출력의 해시)', () => {
     // 0.4.1까지는 두 도움 방식을 한 해시(0aaf8f06…)로 봤다. 0.4.2(D55)에서 안내 없음 갈래만 일부러 바꿨으므로 둘로 나눈다.
-    const hashOf = (mode: 'guided' | 'unguided') => {
+    // 0.4.3(D55)은 두 방식 공통으로 판정 금지 한 줄을 더했다 → 안내 있음은 그 한 줄을 빼면 0.4.1과 같아야 한다.
+    const NO_VERDICT_LINE = '- 학생이 낸 계산 결과나 읽은 값을 두고 양호/불량을 말하지 않는다. 판정은 학생이 기준과 견줘 스스로 하고 NPC 교관 검사로 확인한다.\n'
+    const hashOf = (mode: 'guided' | 'unguided', strip = '') => {
       const h = createHash('sha256')
-      for (const taskId of [null, 'braking-force', 'min-turning-radius']) for (const stepId of [null, 'ppe', 'calc', 'read', 'steer', 'nope']) h.update(buildSystemPrompt(context, { mode, stepId, taskId }) + '\u0000')
+      for (const taskId of [null, 'braking-force', 'min-turning-radius']) for (const stepId of [null, 'ppe', 'calc', 'read', 'steer', 'nope']) h.update(buildSystemPrompt(context, { mode, stepId, taskId }).replace(strip, '') + '\u0000')
       return h.digest('hex')
     }
-    expect(hashOf('guided')).toBe('bc8933532bda927371c29251c02bb6ee578ff2abd733469ead297e105021d357') // 0.4.1과 같음
-    expect(hashOf('unguided')).toBe('31e33c3bea9744940190d64c0d7a6a80880ddb1b5dc3788ebfe0e977c77e13a1') // 0.4.2
+    expect(hashOf('guided', NO_VERDICT_LINE)).toBe('bc8933532bda927371c29251c02bb6ee578ff2abd733469ead297e105021d357') // 0.4.1 + 한 줄
+    expect(hashOf('unguided')).toBe('f1ba4224ea563211a781d1154378384191df8df61629ccd48bd3c37fa1b4ca97') // 0.4.3
   })
 })
 
