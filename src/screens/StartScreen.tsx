@@ -11,7 +11,7 @@ import { startOrResume } from '../app/saveRecovery'
 import { NO_RECORD_CODE } from '../records/memoryRepository'
 import { TeacherPanel } from './TeacherPanel'
 import { lessonAttemptRole } from '../app/lesson'
-import { isClassSession, isDemoSession } from '../app/sessions'
+import { allowsNoRecord, isClassSession, isDemoSession } from '../app/sessions'
 import { CLASS_START_NOTE } from '../delivery/autoSend'
 
 // 시작 화면(설계 docs/superpowers/specs/2026-11-14-student-number-and-class-link-design.md §3-2·§3-3):
@@ -104,10 +104,13 @@ export function StartScreen({ repo, onStart, onFoundDraft, classLink, autoSend =
       </section>
       {error && <p className="error" role="alert">{error}{guest ? ` ${GUEST_HINT}` : ''}</p>}
       <button className="primary" onClick={() => start()} disabled={busy}>{busy ? '준비 중…' : '과제 수령하러 가기'}</button>
-      <section className="card norecord">
-        <button onClick={() => start(true)} disabled={busy}>기록 없이 하기</button>
-        <span className="small">{entry.word} 없이 같은 과제를 해요. 기록을 이 기기에 남기거나 보내지 않고, AI 교관도 쓰지 않아요. 새로고침하면 처음부터 다시 해요.</span>
-      </section>
+      {/* 전문가 검토 세션은 학생과 같은 AI 교관 설정으로 체험해야 해서 이 길(AI 교관이 꺼짐)을 숨긴다(설계 2026-12-09-expert-review-session) */}
+      {allowsNoRecord(sessionCode) && (
+        <section className="card norecord">
+          <button onClick={() => start(true)} disabled={busy}>기록 없이 하기</button>
+          <span className="small">{entry.word} 없이 같은 과제를 해요. 기록을 이 기기에 남기거나 보내지 않고, AI 교관도 쓰지 않아요. 새로고침하면 처음부터 다시 해요.</span>
+        </section>
+      )}
       {teacherOpen ? (
         <TeacherPanel repo={repo} tasks={tasks} preset={preset} counts={counts} onPresetChange={applyPreset} onCountsChange={refreshCounts} onClose={() => setTeacherOpen(false)} onSent={onTeacherSent} />
       ) : (

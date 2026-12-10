@@ -32,6 +32,18 @@ export function isDemoSession(code: string | null | undefined): boolean {
   return sessionDef(code)?.kind === 'demo'
 }
 
+/** 전문가 타당화 체험 세션(설계 docs/superpowers/specs/2026-12-09-expert-review-session-design.md) — 리허설 종류(가상 코드, 연구 기록 아님) */
+export const EXPERT_SESSION_CODE = 'REH-EXPERT'
+
+export function isExpertSession(code: string | null | undefined): boolean {
+  return code === EXPERT_SESSION_CODE && !!sessionDef(code)
+}
+
+/** 시작 화면에 '기록 없이 하기'를 보일까. 그 길은 AI 교관이 꺼지므로, 학생과 같은 AI 교관 설정으로 체험해야 하는 전문가 검토 세션에서만 숨긴다 */
+export function allowsNoRecord(code: string | null | undefined): boolean {
+  return !isExpertSession(code)
+}
+
 /** 고를 수 있는 세션(연구 세션은 IRB 승인 뒤 pending을 풀어야 고를 수 있다) */
 export function selectableSession(code: string | null | undefined): boolean {
   const s = sessionDef(code)
