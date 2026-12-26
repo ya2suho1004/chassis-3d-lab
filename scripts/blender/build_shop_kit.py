@@ -1,4 +1,4 @@
-# 실습장 가구 묶음(작업대·올려 둔 부품·분해 스탠드·기록 책상과 의자) — 지금까지 앱 코드가 상자·원기둥으로 그리던 것을 같은 치수로 다시 만든다(겉모습 시안 2026-12).
+# 실습장 가구 묶음(작업대·올려 둔 부품·분해 스탠드·기록 책상과 의자) — 지금까지 앱 코드가 상자·원기둥으로 그리던 것을 같은 치수로 다시 만든다(설계 2026-12-26-realistic-equipment-look).
 #   Blender -b --factory-startup --python scripts/blender/build_shop_kit.py -- <출력.glb>
 # 치수(가로 w · 깊이 d · 높이 h)는 배치 자료(layout.dev-provisional.json)와 같다. 앱은 노드 이름으로 찾아 쓰고, 치수가 다르면 코드 모델로 그린다.
 # 노드: Bench_<w>x<d>x<h>(cm) · Load_transmission · Load_parts_<w>x<d> · Stand_lining · Stand_prop · Desk. 원점은 바닥 가운데(Load는 작업대 윗면 가운데).

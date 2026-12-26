@@ -53,4 +53,18 @@ node scripts/lookdev/lookdev.mjs cams "http://127.0.0.1:5173/"        <출력폴
 
 `walk`와 `ctx`에 `guided`를 붙이면 과제를 받고 첫 단계를 끝내 목적지 표식이 떠 있는 채로 돌린다. 개발 서버를 오래 켜 둔 채 파일을 많이 바꿨으면 서버를 새로 띄운 뒤 확인한다(예전 파일을 내주는 일이 있었다).
 
-출력 폴더는 `scripts/lookdev/out/`(.gitignore에 있음)이나 저장소 밖에 둔다. 구도 좌표는 `lookdev.mjs`의 `CAMS`에 있고, 배치가 바뀌면 거기를 고친다.
+출력 폴더는 `scripts/lookdev/out/`(.gitignore에 있음)이나 저장소 밖에 둔다. 구도 좌표는 `cams.mjs`에 있고, 배치가 바뀌면 거기를 고친다.
+
+## 개발 서버 없이 보기 (still)
+
+실습장 장면(`LabScene`)만 정적 파일로 묶어 열거나 찍는다. 기록·전송·채팅 코드와 서버 주소가 없고(저장소의 `.env*`를 읽지 않는다), 앱 빌드(`dist`)에도 들어가지 않는다. 표면·모델을 고칠 때 앞뒤를 견주거나 그래픽 메모리를 잴 때 쓴다.
+
+```bash
+npx vite build --config scripts/lookdev/still/vite.config.ts --outDir <묶음폴더>
+node scripts/lookdev/still/still.mjs serve <묶음폴더> [포트]                                  # 127.0.0.1에만 연다. 단추로 구도·품질·리프트를 바꾼다
+node scripts/lookdev/still/still.mjs shoot <묶음폴더> <출력폴더> <이름> <low|high> [구도,구도|all]
+```
+
+- `shoot`은 1280×800, dpr 1로 찍고 `<이름>-<품질>.json`에 구도별 그리기 호출·삼각형, 장면 그림의 그래픽 메모리(그림마다), 콘솔 오류, 바깥 주소 요청(0건이어야 한다)을 적는다.
+- 고정 구도에 더해 가까운 구도 `roller panel wheel dial benchmid liftclose feet first`가 있다. `turncar wheel dial benchmid`는 사람이 앞을 가려 사람을 숨기고 찍는다.
+- 겉모습 기준(설계 `docs/superpowers/specs/2026-12-26-realistic-equipment-look-design.md` §4): 품질 낮음에서 장면 그림 110 MB 이하, `hero` 구도 그리기 호출 150 이하.

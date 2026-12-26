@@ -12,9 +12,8 @@ import { hallPaintTexture } from './fill/hallPaint'
 import { ZONE_PAINT } from './fill/neighborZones'
 import { SpaceFillMeshes, useSpaceFill } from './fill/SpaceFill'
 
-/** 천장 높이(m, 가정 — 미측정). 실습장 벽(3.4 m) 위는 흰 벽으로 이어 붙인다 */
+/** 천장 높이(m, 가정 — 미측정). 벽과 기둥도 이 높이까지 올라간다 */
 export const CEILING_H = 4.2
-export const LAB_WALL_H = 3.4
 /** 트인 쪽 너머로 보이는 바닥 폭(m, 꾸밈) */
 export const HALL_MARGIN = 10
 

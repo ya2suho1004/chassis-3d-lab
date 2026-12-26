@@ -44,6 +44,7 @@ import { installSurfacePatch } from './look/surfacePatch'
 import { ShopDesk, ShopStand, ShopWorkbench } from './models/ShopKitModel'
 import { KeyLight } from './look/KeyLight'
 import { ToneSetup } from './look/ToneSetup'
+import { FOOT_SHADE_Y, footShadeTexture } from './look/footShade'
 import { FloorShadowBake } from './look/FloorShadowBake'
 
 const Effects = lazy(() => import('./Effects'))
@@ -129,24 +130,10 @@ const BL_RIG_AT = { x: -0.12, z: -0.05 }
 const BL_CAM_BACK = [-0.19, 0.057, 0.03] as const
 
 /** 학생 아바타: 블렌더 캐릭터(걷기·서 있기, 가는 방향으로 돎). 불러오는 중에는 코드 모델 */
-/** 사람 발밑 둥근 그림자(바닥 그림자 굽기에서 빠지므로 따로 둔다) */
-const blobTexture = (() => {
-  let t: THREE.Texture | null = null
-  return () => {
-    if (t) return t
-    const c = document.createElement('canvas'); c.width = c.height = 64
-    const g = c.getContext('2d')!
-    const grd = g.createRadialGradient(32, 32, 2, 32, 32, 31)
-    grd.addColorStop(0, 'rgba(0,0,0,0.55)'); grd.addColorStop(1, 'rgba(0,0,0,0)')
-    g.fillStyle = grd; g.fillRect(0, 0, 64, 64)
-    t = new THREE.CanvasTexture(c)
-    return t
-  }
-})()
 /** size: 그림자 지름(m) — 몸 폭(팔 포함)의 약 1.5배. 학생 0.62 m → 0.95, 교관 0.69 m → 1.05 */
 function BlobShadow({ size = 0.95 }: { size?: number }) {
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false }), [])
-  return <mesh rotation-x={-Math.PI / 2} position-y={0.008} material={mat} renderOrder={1}><planeGeometry args={[size, size]} /></mesh>
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: footShadeTexture(), transparent: true, depthWrite: false }), [])
+  return <mesh rotation-x={-Math.PI / 2} position-y={FOOT_SHADE_Y} material={mat} renderOrder={2}><planeGeometry args={[size, size]} /></mesh>
 }
 
 /** speed: 현재 이동 속도(m/s, Walker의 ref). 걷기 동작 재생 속도를 여기서 프레임마다 정해 rate ref로 넘긴다(React 상태를 거치지 않는다) */

@@ -13,7 +13,7 @@ describe('실습장 장면', () => {
     expect(scene).toMatch(/<KeyLight bounds=\{shadowBounds\} castShadow=\{tier\.realtimeShadows\} \/>/)
     expect(scene).toMatch(/<WorkshopEnv layout=\{layout\} resolution=\{tier\.envResolution\} \/>/)
     expect(scene).toMatch(/<FloorShadowBake bounds=\{shadowBounds\} sun=\{tier\.sunShadow\} contact=\{tier\.contactShadow\} stateKey=/)
-    expect(scene).toMatch(/<Surroundings layout=\{layout\} halo=\{tier\.halo\} \/>/)
+    expect(scene).toMatch(/<Surroundings layout=\{layout\} \/>/)
     expect(scene).toMatch(/const tier = useMemo\(\(\) => lookFor\(lowSpec\), \[lowSpec\]\)/)
   })
   test('실시간 그림자는 품질 높음에서만, 번짐을 조절할 수 있는 종류로', () => {
@@ -31,8 +31,10 @@ describe('실습장 장면', () => {
   })
   test('바닥 표시선은 조명을 받는 칠 색이다(형광 초록 아님)', () => {
     expect(scene).not.toMatch(/#1fbf6b/)
-    expect(scene.match(/<meshStandardMaterial color=\{PALETTE\.line\} roughness=\{0\.5\} \/>/g)).toHaveLength(2)
-    expect(scene).toMatch(/0\.01, \(z1 \+ z2\) \/ 2\]\} receiveShadow>/)
+    // 트인 변의 띠(닳은 칠)와 시작점 고리
+    expect(scene).toMatch(/edge: weather\(new THREE\.MeshStandardMaterial\(\{ color: PALETTE\.line,/)
+    expect(scene.match(/<meshStandardMaterial color=\{PALETTE\.line\} roughness=\{0\.5\} \/>/g)).toHaveLength(1)
+    expect(scene).toMatch(/0\.004, \(z1 \+ z2\) \/ 2\]\} material=\{lineMats\.edge\} receiveShadow>/)
     expect(scene).toMatch(/0\.02, layout\.studentStart\.z\]\} receiveShadow>/)
   })
   test('품질 낮음의 계단 줄이기는 주소 인자로만 켠다', () => {
@@ -102,7 +104,7 @@ describe('그 밖의 배선', () => {
   test('실습장 반사광은 한 번만 그린다: 내용이 그대로면 같은 것을 넘기고, 그래픽 장치 연결이 돌아오면 다시 그린다', () => {
     const env = read('src/scene/look/WorkshopEnv.tsx')
     expect(env).toMatch(/export const WorkshopEnv = memo\(function WorkshopEnv\(/)
-    expect(env).toMatch(/const shell = useMemo\(\(\) => \{/)
+    expect(env).toMatch(/const shell = useMemo\(\(\) => <mesh geometry=\{geo\} material=\{mat\} \/>, \[geo, mat\]\)/)
     expect(env).toMatch(/<Environment key=\{restored\} resolution=\{resolution\} frames=\{1\} [^>]*>\{shell\}<\/Environment>/)
     expect(env).toMatch(/addEventListener\('webglcontextrestored', again\)/)
   })
@@ -118,12 +120,24 @@ describe('그 밖의 배선', () => {
   test('캐릭터 만들기 화면도 같은 색 보정 곡선', () => {
     expect(read('src/screens/AvatarScreen.tsx')).toMatch(/<SeeCharacters \/>\n\s+<ToneSetup \/>/)
   })
-  test('조명판과 빛 판은 묶어서 그린다(메시 2개)', () => {
-    const sur = read('src/scene/Surroundings.tsx')
-    expect(sur).toMatch(/new THREE\.InstancedMesh\(geometry, material, spots\.length\)/)
-    expect(sur.match(/<CeilingInstances /g)).toHaveLength(2)
-    expect(sur).toMatch(/useEffect\(\(\) => \(\) => \{ haloMat\.dispose\(\) \}, \[haloMat\]\)/)
+  test('형광등은 묶어서 한 번에 그리고, 벽·기둥은 한 덩어리로 합친다. 등 둘레 빛은 천장 재질이 그려 겹쳐 그리는 판이 없다', () => {
+    const sur = read('src/scene/Surroundings.tsx'), shell = read('src/scene/look/ShopShell.tsx')
+    expect(shell.match(/new THREE\.InstancedMesh\(/g)).toHaveLength(1)
+    for (const c of ['ShopLamps', 'ShopWalls', 'ShopPillars', 'ShopCeiling']) expect(sur.match(new RegExp(`<${c} `, 'g')), c).toHaveLength(1)
+    expect(shell.match(/return mergeGeometries\(|: mergeGeometries\(/g)!.length).toBeGreaterThanOrEqual(3)
+    expect(shell).not.toMatch(/AdditiveBlending|transparent: true/)
     expect(sur).not.toMatch(/panels\.map\(/)
+    // 화면을 떠날 때 묶음을 내려놓는다
+    expect(shell).toMatch(/mesh\.geometry\.dispose\(\); \(mesh\.material as THREE\.Material\)\.dispose\(\); mesh\.dispose\(\)/)
+  })
+  test('천장보다 높은 곳에서 내려다보면(내려다보기 시점) 등기구를 그리지 않는다 — 천장은 아래에서만 보여서, 두면 허공에 떠 장비를 가린다', () => {
+    const shell = read('src/scene/look/ShopShell.tsx')
+    expect(shell).toMatch(/useFrame\(\(\{ camera \}\) => \{ mesh\.visible = camera\.position\.y < y \}\)/)
+  })
+  test('표면 보정은 재질이 처음 그려지기 전에 장면에서 한 번 건다', () => {
+    const scene = read('src/scene/LabScene.tsx')
+    expect(scene.match(/installSurfacePatch\(/g)).toHaveLength(1)
+    expect(scene.indexOf('installSurfacePatch(')).toBeLessThan(scene.indexOf('makeFloorMaterial()'))
   })
   test('그림은 캔버스 번짐·흐림 없이 만든다', () => {
     const tex = read('src/scene/look/lookTextures.ts')

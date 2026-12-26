@@ -4,7 +4,7 @@ import raw from '../src/data/layout/layout.dev-provisional.json'
 import { loadSceneLayout } from '../src/scene/layoutModel'
 import { buildNavGrid } from '../src/scene/pathfind'
 import { STEP_STRIDE, stepsCrossed } from '../src/scene/sound'
-import { CEILING_H, HALL_MARGIN, LAB_WALL_H, hallBounds, lightPanels } from '../src/scene/Surroundings'
+import { CEILING_H, HALL_MARGIN, hallBounds, lightPanels } from '../src/scene/Surroundings'
 import { WALK_CYCLE_DISTANCE } from '../src/scene/models/CharacterModel'
 
 const layout = loadSceneLayout(raw)
@@ -37,7 +37,7 @@ describe('실습장 둘레', () => {
     expect(b.zMax).toBeGreaterThan(layout.absProtrusion!.zMax)
   })
   it('천장은 실습장 벽보다 높고, 리프트로 올린 차(약 3 m)보다 높다', () => {
-    expect(CEILING_H).toBeGreaterThan(LAB_WALL_H)
+    expect(CEILING_H).toBeGreaterThan(3.4)
     expect(CEILING_H).toBeGreaterThan(3.2)
   })
   it('둘레 꾸밈은 걸어 들어갈 수 없다(이동 격자 밖)', () => {

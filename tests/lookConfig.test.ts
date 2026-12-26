@@ -3,16 +3,16 @@ import { describe, expect, test } from 'vitest'
 import * as THREE from 'three'
 import raw from '../src/data/layout/layout.dev-provisional.json'
 import { loadSceneLayout } from '../src/scene/layoutModel'
-import { BAKE, LOOK, LOOK_DEFAULTS, fitShadowFrustum, keyDirection, labBounds, labZones, lookFor, withOverrides } from '../src/scene/look/lookConfig'
+import { BAKE, PALETTE, LOOK, LOOK_DEFAULTS, fitShadowFrustum, keyDirection, labBounds, labZones, lookFor, withOverrides } from '../src/scene/look/lookConfig'
 
 const layout = loadSceneLayout(raw)
 
 describe('품질별 구성', () => {
-  test('낮음: 실시간 그림자·화면 효과 없이 주된 빛 그림자를 구워서 깐다', () => {
+  test('낮음: 실시간 그림자·화면 효과 없이 주된 빛 그림자를 구워서 깐다. 반사광은 256² — 형광등 줄이 또렷이 비치는 가장 작은 크기', () => {
     const t = lookFor(true, LOOK_DEFAULTS)
     expect(t.realtimeShadows).toBe(false); expect(t.postEffects).toBe(false)
     expect(t.sunShadow).toBe(LOOK_DEFAULTS.sunShadow); expect(t.contactShadow).toBe(LOOK_DEFAULTS.contactShadow)
-    expect(t.envResolution).toBe(128)
+    expect(t.envResolution).toBe(256)
   })
   test('높음: 실시간 그림자·화면 효과, 구운 것은 닿는 그늘만(약하게)', () => {
     const t = lookFor(false, LOOK_DEFAULTS)
@@ -21,15 +21,23 @@ describe('품질별 구성', () => {
     expect(t.contactShadow).toBeLessThan(lookFor(true, LOOK_DEFAULTS).contactShadow)
     expect(t.envResolution).toBe(256)
   })
-  test('낮음은 구석 그늘이 없는 만큼 주변광이 조금 세고, 빛 판이 조금 진하다', () => {
+  test('낮음은 구석 그늘(화면 효과)이 없는 만큼 주변광이 조금 세다', () => {
     expect(lookFor(true, LOOK_DEFAULTS).hemi).toBeGreaterThan(lookFor(false, LOOK_DEFAULTS).hemi)
-    expect(lookFor(true, LOOK_DEFAULTS).halo).toBeGreaterThan(lookFor(false, LOOK_DEFAULTS).halo)
   })
   test('빛 번짐은 밝기 1을 넘는 것에만 걸린다(계측부 색은 1 이하)', () => {
     expect(LOOK_DEFAULTS.bloomThreshold).toBeGreaterThan(1)
   })
   test('시험 환경에서는 덮어쓰지 않은 기본값을 쓴다', () => {
     expect(LOOK).toEqual(LOOK_DEFAULTS)
+  })
+})
+
+describe('바닥 색', () => {
+  test('실제 실습장처럼 채도를 낮춘 초록이고(형광 초록 아님), 바닥에 칠한 선은 바닥보다 밝다', () => {
+    const hsl = (c: string) => new THREE.Color(c).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace)
+    const f = hsl(PALETTE.floor)
+    expect(f.h).toBeGreaterThan(120 / 360); expect(f.h).toBeLessThan(170 / 360); expect(f.s).toBeLessThan(0.5)
+    expect(hsl(PALETTE.line).l).toBeGreaterThan(f.l); expect(hsl(PALETTE.lane).l).toBeGreaterThan(hsl(PALETTE.line).l)
   })
 })
 

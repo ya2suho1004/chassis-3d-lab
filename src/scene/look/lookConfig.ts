@@ -20,10 +20,8 @@ export const LOOK_DEFAULTS = {
   sunShadow: 0.7, contactShadow: 1, contactShadowHigh: 0.6, shadowSoftDeg: 4.5,
   /** 실시간 그림자(품질 높음). shadowBias는 그림자 범위의 앞뒤 길이(지금 약 24 m)에 대한 비율이라, 범위가 달라지면 실제 치우침도 달라진다 */
   shadowRadius: 2.6, shadowBias: -0.0006, shadowNormalBias: 0.06,
-  /** 조명판 둘레 빛 판 세기(낮음·높음 — 높음은 화면 효과 빛 번짐이 더해져 약하게) */
-  haloLow: 0.3, haloHigh: 0.18,
-  /** 화면 효과(품질 높음) */
-  aoRadius: 1, aoIntensity: 2.6, bloomThreshold: 1.2, bloom: 0.5, vignetteOffset: 0.3, vignette: 0.45,
+  /** 화면 효과(품질 높음). 모델 그림에 틈새 그늘이 이미 구워져 있어 구석 그늘(ao)은 넓은 구석만 살짝 누르는 세기로 둔다 */
+  aoRadius: 1, aoIntensity: 1.9, bloomThreshold: 1.2, bloom: 0.5, vignetteOffset: 0.3, vignette: 0.45,
 }
 export type LookValues = typeof LOOK_DEFAULTS
 
@@ -44,11 +42,9 @@ export const LOOK: LookValues = import.meta.env.DEV && typeof location !== 'unde
 export const PALETTE = {
   key: '#fdf6ea', sky: '#eef2f4', ground: '#4b5a50',
   floor: '#27664a', line: '#4c8d6b', lane: '#c9cac2',
-  wallUp: '#dfdfd9', wallLow: '#858c91', hallWall: '#d5cfc5', hallWallLow: '#9a9288', hallFloor: '#a7a39b',
-  ceiling: '#e4e4de', halo: '#fff6e6', background: '#b9b8b2', shadow: '#06100b', aoTint: '#0a1711',
+  wallUp: '#dfdfd9', wallLow: '#858c91', hallFloor: '#a7a39b',
+  ceiling: '#e4e4de', background: '#b9b8b2', shadow: '#06100b', aoTint: '#0a1711',
 } as const
-/** 조명판 색(밝기 1을 넘는 선형 값 — 품질 높음에서 빛 번짐이 걸린다) */
-export const PANEL_RGB = [2.6, 2.45, 2.2] as const
 export const FOG = { near: 20, far: 62 } as const
 export const SHADOW_MAP_SIZE = 2048
 /** 구운 바닥 그림자: 그림 크기, 드리우는 물체 최고 높이(m — 천장 4.2 m보다 높아야 한다), 닿는 그늘을 보는 높이(m), 가장자리 폭 범위(m),
@@ -56,13 +52,13 @@ export const SHADOW_MAP_SIZE = 2048
  *  처음은 로딩 화면이 걷히기 전(불러오기 끝 + 0.4초, LabScreen)에 굽도록 짧게, 다시 굽기는 리프트·차량 움직임이 끝나도록 길게 */
 export const BAKE = { size: 1024, depthSize: 2048, contactSize: 512, casterHeight: 4.4, contactFar: 2.2, minPenumbra: 0.02, maxPenumbra: 0.5, searchTaps: 32, filterTaps: 64, firstDelayMs: 150, rebakeDelayMs: 2500 } as const
 
-export interface TierLook { realtimeShadows: boolean; postEffects: boolean; envResolution: number; hemi: number; halo: number; sunShadow: number; contactShadow: number }
+export interface TierLook { realtimeShadows: boolean; postEffects: boolean; envResolution: number; hemi: number; sunShadow: number; contactShadow: number }
 
 /** 품질별 구성(설계 §4.1). 낮음에는 실시간 그림자·화면 효과가 없고, 주된 빛 그림자를 구워서 깐다 */
 export function lookFor(lowSpec: boolean, v: LookValues = LOOK): TierLook {
   return lowSpec
-    ? { realtimeShadows: false, postEffects: false, envResolution: 256, hemi: v.hemi * v.hemiLowBoost, halo: v.haloLow, sunShadow: v.sunShadow, contactShadow: v.contactShadow }
-    : { realtimeShadows: true, postEffects: true, envResolution: 256, hemi: v.hemi, halo: v.haloHigh, sunShadow: 0, contactShadow: v.contactShadowHigh }
+    ? { realtimeShadows: false, postEffects: false, envResolution: 256, hemi: v.hemi * v.hemiLowBoost, sunShadow: v.sunShadow, contactShadow: v.contactShadow }
+    : { realtimeShadows: true, postEffects: true, envResolution: 256, hemi: v.hemi, sunShadow: 0, contactShadow: v.contactShadowHigh }
 }
 
 /** 주된 빛이 있는 쪽을 가리키는 단위 벡터(x = 동, y = 위, z = 남) */
