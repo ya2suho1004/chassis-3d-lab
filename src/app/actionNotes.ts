@@ -1,0 +1,43 @@
+// 과제 패널에서 조작한 뒤 보이는 안내 문구(3자 검토 2026-12-26 가-2). 순수 함수 — 화면(screens/TaskScreen.tsx)은 부르기만 한다.
+// 안내 없음에서는 한 일(과 안전 수칙)만 말하고 다음 단계는 말하지 않는다. 안내 있음 문구는 예전 그대로다.
+import type { DifficultyMode, OffSubStep } from '../domain/taskEngine'
+
+const guided = (mode: DifficultyMode) => mode === 'guided'
+
+/** 제동력 계기: 모터를 켠 뒤 페달을 밟기 전 */
+export function gaugeWaitText(mode: DifficultyMode): string {
+  return guided(mode) ? '측정 대기 — 페달을 밟으세요' : '측정 대기'
+}
+
+/** 리프트 주변 확인을 마친 뒤. afterRead: 판독을 끝낸 뒤(다시 올릴 때)인가 */
+export function liftConfirmedText(mode: DifficultyMode, afterRead: boolean): string {
+  if (!guided(mode)) return '리프트 주변에 사람과 장애물이 없는 것을 확인했어요.'
+  return afterRead ? '리프트 주변에 사람·장애물이 없음을 확인했습니다. 이제 상승할 수 있습니다.' : '리프트 주변에 사람이 없음을 확인했습니다. 이제 하강할 수 있습니다.'
+}
+
+/** 시동 OFF 확인을 마친 뒤 */
+export function engineConfirmedText(mode: DifficultyMode): string {
+  return guided(mode) ? '시동이 꺼진 상태를 확인했습니다. 점검을 진행하세요.' : '시동이 꺼진 것을 확인했어요.'
+}
+
+const OFF_GUIDED: Record<OffSubStep, string> = {
+  motorOff: '롤러 정지. 상승 전에 주변을 다시 확인하세요.',
+  liftUp: '리프트가 올라갔습니다. 이제 차량을 뺄 수 있습니다.',
+  exitVehicle: '차량을 뺐습니다. 산출·판정을 기록하세요.',
+}
+/** motorOff의 뒷말은 다음 단계가 아니라 늘 지키는 안전 수칙이라 남긴다 */
+const OFF_UNGUIDED: Record<OffSubStep, string> = {
+  motorOff: '롤러가 멈췄어요. 장비를 움직이기 전에는 늘 주변을 확인하세요.',
+  liftUp: '리프트가 올라갔어요.',
+  exitVehicle: '차를 뺐어요.',
+}
+/** 정지(off) 단계의 하위 행동을 마친 뒤 */
+export function offSubText(mode: DifficultyMode, action: OffSubStep): string {
+  return (guided(mode) ? OFF_GUIDED : OFF_UNGUIDED)[action]
+}
+
+/** 입력 형식 오류(두 방식 같음). 예시는 어떤 사례의 측정값·계산 정답·판정 기준값도 아니어야 한다(tests/actionNotes.test.ts가 사례 자료와 견준다) */
+export function formatErrorText(reasonCode: string | null, isTurning: boolean): string {
+  if (reasonCode !== 'FORMAT_INTEGER_REQUIRED') return '숫자로만 적어 주세요(예: 12.3).'
+  return isTurning ? '정수로만 적어 주세요(예: 25).' : '정수로만 적어 주세요(예: 123).'
+}

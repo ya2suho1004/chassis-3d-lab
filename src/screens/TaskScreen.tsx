@@ -25,6 +25,7 @@ import { NumberField, type FieldIo } from './RecordFields'
 import { CalculatorPanel } from './Calculator'
 import { inspectionIssueOrder, stepIssueLabel, stepsForDisplay } from '../app/stepDisplayOrder'
 import type { CalcEvaluation } from '../app/calculator'
+import { engineConfirmedText, formatErrorText, gaugeWaitText, liftConfirmedText, offSubText } from '../app/actionNotes'
 
 const newId = () => newUuid()
 
@@ -280,15 +281,16 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
     setRun(res.run)
   }
 
-  const confirmLift = () => { setRun(attempt(run, { type: 'confirmSafety', conditionId: 's-lift' }, newId()).run); setShown({ kind: 'guidance', title: '주변 확인 완료', text: null, plain: done('read') ? '리프트 주변에 사람·장애물이 없음을 확인했습니다. 이제 상승할 수 있습니다.' : '리프트 주변에 사람이 없음을 확인했습니다. 이제 하강할 수 있습니다.' }) }
-  const confirmEngine = () => { setRun(attempt(run, { type: 'confirmSafety', conditionId: 's-engine' }, newId()).run); setShown({ kind: 'guidance', title: '시동 OFF 확인', text: null, plain: '시동이 꺼진 상태를 확인했습니다. 점검을 진행하세요.' }) }
+  // 조작 뒤 문구는 app/actionNotes — 안내 없음에서는 다음 단계를 말하지 않는다
+  const confirmLift = () => { setRun(attempt(run, { type: 'confirmSafety', conditionId: 's-lift' }, newId()).run); setShown({ kind: 'guidance', title: '주변 확인 완료', text: null, plain: liftConfirmedText(run.difficultyMode, done('read')) }) }
+  const confirmEngine = () => { setRun(attempt(run, { type: 'confirmSafety', conditionId: 's-engine' }, newId()).run); setShown({ kind: 'guidance', title: '시동 OFF 확인', text: null, plain: engineConfirmedText(run.difficultyMode) }) }
   // off 단계 하위 행동(U2): 정지 → 주변 재확인 → 상승 → 이탈. 근접 게이팅은 off 단계 장비(조작부) 기준.
   const OFF_LABEL: Record<OffSubStep, string> = { motorOff: 'MOTOR OFF', liftUp: '리프트 상승', exitVehicle: '차량 빼기' }
   const doOffSub = (action: OffSubStep) => {
     const far = needsMove('off')
     if (far) return setShown({ kind: 'guidance', title: '장비로 이동하세요', text: null, plain: `${far} 접근점에 서야 이 단계를 할 수 있습니다.` })
     const res = attempt(run, { type: 'subStep', stepId: 'off', action }, newId())
-    if (res.outcome === 'completed') { setRun(res.run); setShown({ kind: 'guidance', title: OFF_LABEL[action], text: null, plain: action === 'motorOff' ? '롤러 정지. 상승 전에 주변을 다시 확인하세요.' : action === 'liftUp' ? '리프트가 올라갔습니다. 이제 차량을 뺄 수 있습니다.' : '차량을 뺐습니다. 산출·판정을 기록하세요.' }); return }
+    if (res.outcome === 'completed') { setRun(res.run); setShown({ kind: 'guidance', title: OFF_LABEL[action], text: null, plain: offSubText(run.difficultyMode, action) }); return }
     if (res.outcome === 'blocked') {
       // 순서 오류(ORDER_)와 안전 오류(SAFETY_)를 엔진 집계와 같게 나눈다(Codex 회의 지적 7)
       const kind = res.reasonCode?.startsWith('SAFETY_') ? 'safety' : 'explanatory'
@@ -309,7 +311,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
     const raw = inputs[itemId] ?? ''
     const res = submitResponse(run, itemId, raw, newId())
     if (res.outcome === 'ignored') return setShown({ kind: 'guidance', title: '값을 입력하세요', text: null, plain: `${ITEM_LABEL[itemId]} 칸이 비어 있습니다.` })
-    if (res.outcome === 'invalid') return show(res.run, { kind: 'explanatory', title: '입력 형식 오류', text: null, plain: res.reasonCode === 'FORMAT_INTEGER_REQUIRED' ? (isTurning ? '정수만 입력합니다 (예: 30).' : '정수만 입력합니다 (예: 240).') : '숫자만 입력합니다 (예: 6.6).' }, null)
+    if (res.outcome === 'invalid') return show(res.run, { kind: 'explanatory', title: '입력 형식 오류', text: null, plain: formatErrorText(res.reasonCode, isTurning) }, null)
     // 무안내 모드: 필수 응답 6개의 최초 답이 모두 저장되기 전에는 정오를 알려 주지 않는다(feedbackPolicy, 제안 상태)
     if (!answerFeedbackAllowed(res.run)) {
       setRun(res.run)
@@ -356,7 +358,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
   const shownL = m.left === null ? null : Math.round(m.left * rise)
   const shownR = m.right === null ? null : Math.round(m.right * rise)
   // measuring: 페달 뒤 숫자가 올라가는 동안. 좌·우 칸을 닫아 둔다(설계 §2, Codex 지적 9)
-  const gauge = { axle: done('enter') ? `${m.axleWeight} ${m.unit}` : '---', lr: done('press') ? `L ${shownL}   R ${shownR}  (${m.unit})` : done('motor') ? '측정 대기 — 페달을 밟으세요' : '---', hold: done('press') && rise >= 1, measuring: done('press') && rise < 1 }
+  const gauge = { axle: done('enter') ? `${m.axleWeight} ${m.unit}` : '---', lr: done('press') ? `L ${shownL}   R ${shownR}  (${m.unit})` : done('motor') ? gaugeWaitText(run.difficultyMode) : '---', hold: done('press') && rise >= 1, measuring: done('press') && rise < 1 }
   /** 작업 목록(서랍·기본 화면) 칸. 기록 창과 같은 값·제출 함수를 쓴다(설계 §9) */
   const listIo: FieldIo = {
     value: (id) => inputs[id] ?? '',
