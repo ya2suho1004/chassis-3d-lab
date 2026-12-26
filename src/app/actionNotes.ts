@@ -1,6 +1,6 @@
 // 과제 패널에서 조작한 뒤 보이는 안내 문구(3자 검토 2026-12-26 가-2). 순수 함수 — 화면(screens/TaskScreen.tsx)은 부르기만 한다.
 // 안내 없음에서는 한 일(과 안전 수칙)만 말하고 다음 단계는 말하지 않는다. 안내 있음 문구는 예전 그대로다.
-import type { DifficultyMode, OffSubStep } from '../domain/taskEngine'
+import { EVENT_LIMIT, type DifficultyMode, type OffSubStep } from '../domain/taskEngine'
 
 const guided = (mode: DifficultyMode) => mode === 'guided'
 
@@ -40,4 +40,9 @@ export function offSubText(mode: DifficultyMode, action: OffSubStep): string {
 export function formatErrorText(reasonCode: string | null, isTurning: boolean): string {
   if (reasonCode !== 'FORMAT_INTEGER_REQUIRED') return '숫자로만 적어 주세요(예: 12.3).'
   return isTurning ? '정수로만 적어 주세요(예: 25).' : '정수로만 적어 주세요(예: 123).'
+}
+
+/** 기록 한도(사건 200개)에 닿아 조작이 남지 않았을 때(3자 검토 2026-12-26 가-5). 단계·정지 행동·위험 버튼·답·확인·힌트·교관 검사가 모두 이 안내를 쓴다 */
+export function eventLimitNote(): { kind: 'guidance'; title: string; text: null; plain: string } {
+  return { kind: 'guidance', title: '기록 한도', text: null, plain: `기록이 ${EVENT_LIMIT}개로 가득 차서 이 조작은 남지 않았어요. ‘중단하고 끝내기’를 누르고 선생님께 알려 주세요.` }
 }

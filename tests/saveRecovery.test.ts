@@ -218,12 +218,12 @@ describe('화면 연결', () => {
     expect(app).toMatch(/retryFreeze\(repo!?, screen\.frozenPayload!?\)/)
   })
 
-  test('시작 화면은 같은 코드·세션의 남은 초안을 찾아 이어서 하기로 보낸다(초안은 지우지 않고 둘 수 있음)', () => {
+  test('시작 화면은 같은 코드·세션의 남은 초안을 찾아 이어서 하기로 보낸다(초안은 지우지 않음)', () => {
     const start = read('src/screens/StartScreen.tsx')
     expect(start).toMatch(/startOrResume\(\{ listDrafts: \(\) => repo\.listDrafts\(\), code: v\.code, sessionCode,/)
     const app = read('src/App.tsx')
     expect(app).toMatch(/setCurrentRecordId\(screen\.draft\.recordId\)/)
-    expect(app).toMatch(/keepDraft/)
+    expect(app).not.toMatch(/deleteDraft/)
   })
 
   test('코드로 찾은 초안의 새 수행 시작은 시작 화면으로 돌아가지 않고 그 자리에서 시작한다(독립 검토 3번)', () => {
@@ -232,8 +232,8 @@ describe('화면 연결', () => {
     expect(start).toMatch(/onFound: noRecord \? undefined : onFoundDraft/) // 기록 없이 하기는 초안을 찾지 않는다
     const app = read('src/App.tsx')
     expect(app).toMatch(/await screen\.startFresh\(\)/)
-    expect(app).not.toMatch(/if \(screen\.keepDraft\) return setScreen/)
-    expect(app).toMatch(/keepDraft=\{!!screen\.startFresh\}/)
+    expect(app).toMatch(/onStartFresh=\{async/)
+    expect(app).not.toMatch(/keepDraft/)
   })
 })
 

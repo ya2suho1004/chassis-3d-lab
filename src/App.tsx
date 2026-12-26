@@ -37,8 +37,8 @@ const autoSendOn = !!getSubmitEndpoint()
 type Screen =
   | { name: 'loading' }
   | { name: 'storageError'; message: string }
-  // startFresh: 시작 화면에서 코드로 찾은 초안(D4) — '새 수행 시작'은 초안을 지우지 않고(다른 학생 것일 수 있음) 그 자리에서 새로 시작한다
-  | { name: 'resume'; draft: Draft; startFresh?: () => Promise<void> }
+  // 시작 화면에서 학번(코드)이 맞은 초안만 온다(D4, 3자 검토 2026-12-26 가-6). startFresh: '새 수행 시작'은 초안을 지우지 않고 그 자리에서 새로 시작한다
+  | { name: 'resume'; draft: Draft; startFresh: () => Promise<void> }
   | { name: 'start' }
   // noRecord: 비기록 모드(설계 2026-11-02) — runRepo는 메모리 저장소이고 AI 교관·기록 표시를 끈다
   // avatar: 캐릭터 만들기(설계 2026-11-03) — 그 코드의 캐릭터가 이 기기에 없을 때만(비기록은 매번)
@@ -121,9 +121,8 @@ export function App({ classLink }: { classLink?: ClassLinkTaken } = {}) {
         senderRef.current = createAutoSender(r, () => { const url = getSubmitEndpoint(); return url ? { fetch: (u, i) => fetch(u, i), endpointUrl: url, now: () => new Date(), online: () => navigator.onLine !== false } : null }, undefined, (res) => { void afterSendRef.current(res) })
         repoRef.current = r
         setRepo(r)
-        const cur = r.getCurrentRecordId()
-        const draft = cur ? await r.loadDraft(cur) : null
-        setScreen(draft ? { name: 'resume', draft } : { name: 'start' })
+        // 끝내지 않은 초안이 있어도 늘 시작 화면으로 간다. 학번(코드)을 다시 넣어 맞은 사람만 이어 한다(MOON 결정 2026-12-26, 가-6)
+        setScreen({ name: 'start' })
         // 앱을 열 때: 지난번에 못 보낸 수업용 기록을 다시 보낸다
         void sendNow()
       } catch (e) {
@@ -140,12 +139,11 @@ export function App({ classLink }: { classLink?: ClassLinkTaken } = {}) {
   if (screen.name === 'loading') return <main className="screen"><p>저장소를 여는 중…</p></main>
   if (screen.name === 'storageError') return <main className="screen"><p className="error">이 기기의 저장소(IndexedDB)를 열 수 없습니다: {screen.message}</p><p className="small">시크릿 모드이거나 브라우저가 저장을 막고 있을 수 있습니다. 일반 창(시크릿 모드가 아닌 창)이나 다른 기기에서 다시 열어 보세요. 그래도 안 되면 선생님께 알려 주세요.</p></main>
 
-  // 끝내지 않은 수행이 있으면 시작 화면을 건너뛰므로, 새 수업 주소의 오늘 과제와 다르면 사실만 알리고 주소를 못 읽었으면 안내한다(설계 2026-11-14 §7)
+  // 이어 할 초안이 새 수업 주소의 오늘 과제와 다르면 사실만 알리고 주소를 못 읽었으면 안내한다(설계 2026-11-14 §7)
   if (screen.name === 'resume') {
     return (
       <ResumeScreen
         draft={screen.draft}
-        keepDraft={!!screen.startFresh}
         todayLine={resumeTodayLine({ sessionCode: screen.draft.session.sessionCode, caseId: caseKey(screen.draft.snapshot.task), usagePhase: screen.draft.session.usagePhase, difficultyMode: screen.draft.snapshot.difficultyMode }, screenPreset(classLink, loadDevicePreset), TASKS)}
         linkFailed={classLink?.kind === 'bad'}
         onResume={() => {
@@ -155,16 +153,11 @@ export function App({ classLink }: { classLink?: ClassLinkTaken } = {}) {
           const code = screen.draft.session.anonymousStudentCode
           setScreen({ name: 'lab', session: screen.draft.session, task, mode: run.difficultyMode, run, noRecord: false, runRepo: repo!, profile: loadAvatar(code) ?? DEFAULT_PROFILE, after: null })
         }}
-        onDiscard={async () => {
-          if (screen.startFresh) {
-            // 초안은 그대로 둔다. 시작하지 못하면 시작 화면으로 돌아가 다시 고르게 한다
-            try { await screen.startFresh() } catch { setScreen({ name: 'start' }) }
-            return
-          }
-          await repo?.deleteDraft(screen.draft.recordId)
-          repo?.clearCurrent()
-          setScreen({ name: 'start' })
+        onStartFresh={async () => {
+          // 초안은 그대로 둔다. 시작하지 못하면 시작 화면으로 돌아가 다시 고르게 한다
+          try { await screen.startFresh() } catch { setScreen({ name: 'start' }) }
         }}
+        onReenter={() => setScreen({ name: 'start' })}
       />
     )
   }

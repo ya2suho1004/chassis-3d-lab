@@ -2,6 +2,7 @@
 import type { RecordPayload } from '../domain/record'
 import type { Draft, Repository } from '../records/repository'
 import type { DeliveryEnvelope } from '../records/types'
+import { entryKindFor, type EntryKind } from './session'
 
 export type SaveState = 'saved' | 'saving' | 'failed'
 
@@ -48,27 +49,50 @@ export async function retryFreeze(repo: Repository, payload: RecordPayload): Pro
 /**
  * 현재 수행 포인터가 사라졌어도(새로고침 중 포인터 저장 실패, 확정 실패 뒤 '다음 학생' 등) 이 기기에 남은 초안을 찾는다.
  * 같은 익명 코드 + 같은 세션일 때만 고른다(다른 반·다른 학생의 초안을 보여 주지 않음). 여러 개면 가장 최근 것.
+ * 현재 포인터의 초안(currentRecordId)은 코드가 같으면 세션이 달라도 후보다 — 앱을 열 때 바로 이어 하던 길을 학번 확인 뒤로 옮긴 것(3자 검토 2026-12-26 가-6).
  */
-export function findDraftForCode(drafts: Draft[], code: string, sessionCode: string): Draft | null {
-  const mine = drafts.filter((d) => d.session.anonymousStudentCode === code && d.session.sessionCode === sessionCode)
+export function findDraftForCode(drafts: Draft[], code: string, sessionCode: string, currentRecordId: string | null = null): Draft | null {
+  const mine = drafts.filter((d) => d.session.anonymousStudentCode === code && (d.session.sessionCode === sessionCode || d.recordId === currentRecordId))
   if (mine.length === 0) return null
   return mine.reduce((a, b) => (b.savedAt > a.savedAt ? b : a))
 }
 
 /**
- * 시작 버튼의 갈림길. 같은 코드·세션의 남은 초안이 있으면 복구 화면에 넘기고, 없으면 바로 시작한다.
+ * 시작 버튼의 갈림길. 같은 코드의 남은 초안(같은 세션이거나 현재 포인터)이 있으면 복구 화면에 넘기고, 없으면 바로 시작한다.
  * 복구 화면의 '새 수행 시작'은 startFresh로 곧바로 시작한다. 시작 화면으로 돌아가면 같은 초안을 다시 찾아 빠져나오지 못한다(독립 검토 3번).
  */
 export async function startOrResume(o: {
   listDrafts: () => Promise<Draft[]>
   code: string
   sessionCode: string
+  currentRecordId?: string | null
   begin: () => Promise<void>
   onFound?: (draft: Draft, startFresh: () => Promise<void>) => void
 }): Promise<void> {
   if (o.onFound) {
-    const found = findDraftForCode(await o.listDrafts(), o.code, o.sessionCode)
+    const found = findDraftForCode(await o.listDrafts(), o.code, o.sessionCode, o.currentRecordId)
     if (found) return o.onFound(found, o.begin)
   }
   await o.begin()
+}
+
+/** 현재 포인터에 남은 초안의 세션 코드(없거나 읽지 못하면 null). 누구의 수행인지는 시작 화면에 넘기지 않으려고 세션 코드만 준다 */
+export async function pointerDraftSession(repo: Pick<Repository, 'getCurrentRecordId' | 'loadDraft'>): Promise<string | null> {
+  try {
+    const cur = repo.getCurrentRecordId()
+    return cur ? (await repo.loadDraft(cur))?.session.sessionCode ?? null : null
+  } catch {
+    return null
+  }
+}
+
+const UNFINISHED_LINE: Record<EntryKind, string> = {
+  studentNumber: '끝내지 않은 수행이 있어요. 하던 사람은 학번을 넣으면 이어서 할 수 있어요.',
+  virtualCode: '끝내지 않은 수행이 있어요. 하던 사람은 가상 코드를 넣으면 이어서 할 수 있어요.',
+}
+/** 시작 화면 한 줄(가-6): 남은 초안과 오늘 세션의 입장 방식이 같을 때만. 다르면 오늘 그 코드를 넣을 수 없으므로 알리지 않는다 */
+export function unfinishedLine(draftSessionCode: string | null, sessionCode: string): string | null {
+  if (draftSessionCode === null) return null
+  const kind = entryKindFor(sessionCode)
+  return entryKindFor(draftSessionCode) === kind ? UNFINISHED_LINE[kind] : null
 }

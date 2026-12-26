@@ -170,6 +170,12 @@ export function appendEvent(run: TaskRun, ev: Omit<StepEvent, 'eventId' | 'seque
   return { run: carry(run, { ...run, events: [...run.events, e] }), ok: true }
 }
 
+/** 사건 자리가 모자라 조작을 받지 않는다: 한도 표시만 켜고 그 밖의 상태(답·단계·안전 확인·횟수)는 그대로 둔다(3자 검토 2026-12-26 가-5) */
+function limitReached(run: TaskRun): AttemptResult {
+  return { run: run.eventLimitReached ? run : carry(run, { ...run, eventLimitReached: true }), outcome: 'eventLimit', reasonCode: 'EVENT_LIMIT', feedbackKey: null }
+}
+const atEventLimit = (run: TaskRun) => run.eventLimitReached || run.events.length >= EVENT_LIMIT
+
 function bump(map: Record<string, number>, key: string): Record<string, number> {
   return { ...map, [key]: (map[key] ?? 0) + 1 }
 }
@@ -221,7 +227,7 @@ export function createTaskRun(task: ApprovedTask, opts: { difficultyMode: Diffic
 
 function blocked(run: TaskRun, actionId: string, kind: 'safety' | 'error', key: string, reasonCode: string, feedbackKey: string, stepId?: string): AttemptResult {
   const ev = appendEvent(run, { type: 'actionBlocked', stepId, actionId, reasonCode, feedbackKey })
-  if (!ev.ok) return { run: ev.run, outcome: 'eventLimit', reasonCode: 'EVENT_LIMIT', feedbackKey: null }
+  if (!ev.ok) return limitReached(run)
   return { run: countBlocked(ev.run, actionId, kind, key), outcome: 'blocked', reasonCode, feedbackKey }
 }
 
@@ -264,7 +270,7 @@ function attemptStep(run: TaskRun, step: TaskStep, actionId: string): AttemptRes
   const nextStepId = nextStepOf(run.task, completedSteps)
   const updated = carry(run, { ...run, completedSteps, satisfiedSafety, motorOn, nextStepId, allStepsCompleted: nextStepId === null })
   const ev = appendEvent(updated, { type: 'stepCompleted', stepId: step.stepId, actionId })
-  if (!ev.ok) return { run: ev.run, outcome: 'eventLimit', reasonCode: 'EVENT_LIMIT', feedbackKey: null }
+  if (!ev.ok) return limitReached(run)
   return { run: ev.run, outcome: 'completed', reasonCode: null, feedbackKey: null }
 }
 
@@ -290,20 +296,21 @@ function attemptOffSubStep(run: TaskRun, action: OffSubStep, actionId: string): 
   const offProgress = [...run.offProgress, action]
   let updated = carry(run, { ...run, offProgress, satisfiedSafety, motorOn })
   const sub = appendEvent(updated, { type: 'stepCompleted', stepId: `off:${action}`, actionId })
-  if (!sub.ok) return { run: sub.run, outcome: 'eventLimit', reasonCode: 'EVENT_LIMIT', feedbackKey: null }
+  if (!sub.ok) return limitReached(run)
   updated = sub.run
   if (action !== 'exitVehicle') return { run: updated, outcome: 'completed', reasonCode: null, feedbackKey: null }
   const completedSteps = [...updated.completedSteps, 'off']
   const nextStepId = nextStepOf(updated.task, completedSteps)
   const done = carry(updated, { ...updated, completedSteps, nextStepId, allStepsCompleted: nextStepId === null })
   const ev = appendEvent(done, { type: 'stepCompleted', stepId: 'off', actionId })
-  if (!ev.ok) return { run: ev.run, outcome: 'eventLimit', reasonCode: 'EVENT_LIMIT', feedbackKey: null }
+  // 차 빼기는 사건을 두 개 쓴다. 둘째 자리가 없으면 첫째도 남기지 않는다(반만 반영되지 않게)
+  if (!ev.ok) return limitReached(run)
   return { run: ev.run, outcome: 'completed', reasonCode: null, feedbackKey: null }
 }
 
 export function attempt(run: TaskRun, a: Attempt, actionId: string): AttemptResult {
   if (run.paused) return { run, outcome: 'paused', reasonCode: 'PAUSED', feedbackKey: null }
-  if (run.eventLimitReached) return { run, outcome: 'eventLimit', reasonCode: 'EVENT_LIMIT', feedbackKey: null }
+  if (atEventLimit(run)) return limitReached(run)
   if (a.type === 'step') {
     const step = run.task.steps.find((s) => s.stepId === a.stepId)
     if (!step) return { run, outcome: 'invalid', reasonCode: 'UNKNOWN_STEP', feedbackKey: null }
@@ -327,7 +334,7 @@ export interface SubmitOutcome extends AttemptResult {
 
 export function submitResponse(run: TaskRun, itemId: string, rawInput: string, actionId: string): SubmitOutcome {
   if (run.paused) return { run, outcome: 'paused', reasonCode: 'PAUSED', feedbackKey: null, grading: null }
-  if (run.eventLimitReached) return { run, outcome: 'eventLimit', reasonCode: 'EVENT_LIMIT', feedbackKey: null, grading: null }
+  if (atEventLimit(run)) return { ...limitReached(run), grading: null }
   const { sheet, result } = submitAnswer(run.responses, itemId, rawInput)
   if (result.reasonCode === 'EMPTY_INPUT') return { run, outcome: 'ignored', reasonCode: 'EMPTY_INPUT', feedbackKey: null, grading: result }
   if (result.reasonCode) {
@@ -337,7 +344,7 @@ export function submitResponse(run: TaskRun, itemId: string, rawInput: string, a
   }
   const withSheet = carry(run, { ...run, responses: sheet })
   const ev = appendEvent(withSheet, { type: 'answerSubmitted', itemId, actionId, reasonCode: result.correct ? undefined : 'INCORRECT' })
-  if (!ev.ok) return { run: ev.run, outcome: 'eventLimit', reasonCode: 'EVENT_LIMIT', feedbackKey: null, grading: result }
+  if (!ev.ok) return { ...limitReached(run), grading: null }
   let out = ev.run
   if (result.correct === false) {
     const item = sheet.items.find((i) => i.itemId === itemId)!
