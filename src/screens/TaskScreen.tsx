@@ -463,7 +463,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
             {!isTurning && <button className="danger" onClick={() => hazard('accelerate', '가속 페달 밟기')}>가속 페달 밟기</button>}
             {!isTurning && <button className="danger" onClick={() => hazard('exitVehicle', '차량 빼기')}>차량 빼기</button>}
           </div>
-          {!isTurning && <p className="small">빨간 버튼은 잘못된 조작을 시험해 보는 용도입니다(실제 실습장에서는 하지 마세요).</p>}
+          {!isTurning && <p className="small">빨간 버튼은 실제로 하면 안 되는 위험한 조작이에요. 위험한 때 누르면 안전 위반으로 기록돼요.</p>}
         </section>
 
 {isTurning ? (
