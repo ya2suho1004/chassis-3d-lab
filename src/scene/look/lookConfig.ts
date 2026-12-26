@@ -9,15 +9,15 @@ export type Bounds = Rect
 /** 숫자 값. 개발 서버에서는 주소 인자 ?look=이름:값,이름:값 으로 덮어써 볼 수 있다(운영 묶음에는 없음) */
 export const LOOK_DEFAULTS = {
   /** 주된 빛: 세기, 바닥에서 올려다본 각(도), 남쪽에서 동쪽으로 잰 방위(도 — 음수는 서쪽으로 돌아감) */
-  key: 3.7, keyElevationDeg: 50, keyAzimuthDeg: -22,
+  key: 1.3, keyElevationDeg: 62, keyAzimuthDeg: -22,
   /** 반구광 세기와 품질 낮음 배수(구석 그늘이 없는 만큼 조금 밝게) */
-  hemi: 0.55, hemiLowBoost: 1.15,
+  hemi: 0.3, hemiLowBoost: 1.15,
   /** 실습장 반사광 세기, 반사광 속 조명판 밝기 */
-  env: 0.32, envPanel: 11,
+  env: 1.1, envPanel: 60,
   /** 바닥 거칠기, 바닥 반사 배수 */
-  floorRoughness: 0.3, floorReflect: 1,
+  floorRoughness: 0.17, floorReflect: 1,
   /** 구운 그림자 세기: 주된 빛 그림자, 닿는 그늘(낮음·높음 — 높음은 실시간 그림자와 겹쳐 약하게), 빛의 퍼짐 각(도) */
-  sunShadow: 0.6, contactShadow: 0.5, contactShadowHigh: 0.4, shadowSoftDeg: 4.5,
+  sunShadow: 0.7, contactShadow: 1, contactShadowHigh: 0.6, shadowSoftDeg: 4.5,
   /** 실시간 그림자(품질 높음). shadowBias는 그림자 범위의 앞뒤 길이(지금 약 24 m)에 대한 비율이라, 범위가 달라지면 실제 치우침도 달라진다 */
   shadowRadius: 2.6, shadowBias: -0.0006, shadowNormalBias: 0.06,
   /** 조명판 둘레 빛 판 세기(낮음·높음 — 높음은 화면 효과 빛 번짐이 더해져 약하게) */
@@ -42,10 +42,10 @@ export function withOverrides(base: LookValues, spec: string | null): LookValues
 export const LOOK: LookValues = import.meta.env.DEV && typeof location !== 'undefined' ? withOverrides(LOOK_DEFAULTS, new URLSearchParams(location.search).get('look')) : LOOK_DEFAULTS
 
 export const PALETTE = {
-  key: '#fff1e0', sky: '#e8f0ff', ground: '#3f5a46',
-  floor: '#22774c', line: '#2f9e68',
-  wallUp: '#eeebe4', wallLow: '#8e9a96', hallWall: '#d5cfc5', hallWallLow: '#9a9288', hallFloor: '#b5afa6',
-  ceiling: '#d6d1c8', halo: '#fff6e6', background: '#c9c1b5', shadow: '#07180f', aoTint: '#0a1711',
+  key: '#fdf6ea', sky: '#eef2f4', ground: '#4b5a50',
+  floor: '#27664a', line: '#4c8d6b', lane: '#c9cac2',
+  wallUp: '#dfdfd9', wallLow: '#858c91', hallWall: '#d5cfc5', hallWallLow: '#9a9288', hallFloor: '#a7a39b',
+  ceiling: '#e4e4de', halo: '#fff6e6', background: '#b9b8b2', shadow: '#06100b', aoTint: '#0a1711',
 } as const
 /** 조명판 색(밝기 1을 넘는 선형 값 — 품질 높음에서 빛 번짐이 걸린다) */
 export const PANEL_RGB = [2.6, 2.45, 2.2] as const
@@ -61,7 +61,7 @@ export interface TierLook { realtimeShadows: boolean; postEffects: boolean; envR
 /** 품질별 구성(설계 §4.1). 낮음에는 실시간 그림자·화면 효과가 없고, 주된 빛 그림자를 구워서 깐다 */
 export function lookFor(lowSpec: boolean, v: LookValues = LOOK): TierLook {
   return lowSpec
-    ? { realtimeShadows: false, postEffects: false, envResolution: 128, hemi: v.hemi * v.hemiLowBoost, halo: v.haloLow, sunShadow: v.sunShadow, contactShadow: v.contactShadow }
+    ? { realtimeShadows: false, postEffects: false, envResolution: 256, hemi: v.hemi * v.hemiLowBoost, halo: v.haloLow, sunShadow: v.sunShadow, contactShadow: v.contactShadow }
     : { realtimeShadows: true, postEffects: true, envResolution: 256, hemi: v.hemi, halo: v.haloHigh, sunShadow: 0, contactShadow: v.contactShadowHigh }
 }
 

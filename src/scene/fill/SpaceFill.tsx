@@ -5,6 +5,7 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import type { SceneLayout } from '../layoutModel'
 import type { HallBounds } from '../Surroundings'
+import { weather } from '../look/shopMaterials'
 import { fillAtlas } from './fillAtlas'
 import { noRaycast } from './fillShared'
 import { FILL_ON } from './fillSwitch'
@@ -22,8 +23,8 @@ export function SpaceFillMeshes({ plan }: { plan: SpaceFillPlan }) {
   const mats = useMemo(() => {
     const atlas = fillAtlas()
     return {
-      solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 }),
-      decal: new THREE.MeshStandardMaterial({ vertexColors: true, map: atlas.map, emissiveMap: atlas.glow, emissive: '#ffffff', emissiveIntensity: 0.9, roughness: 0.55, alphaTest: 0.5 }),
+      solid: weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0 }), { stain: 0.55, grime: 0.85, floorShade: 0.5, floorShadeH: 0.5, tile: 1.7 }),
+      decal: weather(new THREE.MeshStandardMaterial({ vertexColors: true, map: atlas.map, emissiveMap: atlas.glow, emissive: '#ffffff', emissiveIntensity: 0.9, roughness: 0.5, alphaTest: 0.5 }), { stain: 0.3, grime: 0.5, tile: 1.7 }),
     }
   }, [])
   useEffect(() => () => { mats.solid.dispose(); mats.decal.dispose() }, [mats])
