@@ -5,7 +5,7 @@ import type { ChatLogRecord } from './serverAdmin'
 
 export type ChatFlag = 'masked' | 'refused' | 'error'
 export const FLAG_LABEL: Record<ChatFlag, string> = { masked: '개인정보 가림', refused: '답 거절', error: '오류' }
-export const MASK_LABEL: Record<string, string> = { phone: '전화번호', email: '이메일', rrn: '주민번호', classroom: '학년·반' }
+export const MASK_LABEL: Record<string, string> = { phone: '전화번호', email: '이메일', rrn: '주민번호', classroom: '학년·반', studentCode: '본인 학번·코드', studentNumber: '학번' }
 
 export function chatFlags(r: Pick<ChatLogRecord, 'status' | 'masked_patterns'>): ChatFlag[] {
   const f: ChatFlag[] = []
