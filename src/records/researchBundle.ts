@@ -2,6 +2,7 @@
 // 재생성 순서: 정본 읽기 → 구조 검사 → 해시 대조 → 중복·충돌·손상 분리 → 요약·항목·사건 표. 분리한 줄은 조용히 빼지 않고 problems.csv와 건수에 남긴다.
 // 대표 수행을 고르지 않는다(B2 결정 전). AI 대화는 넣지 않는다(자유 문장 처리 규칙을 정하기 전).
 import { payloadHash } from '../delivery/jcs'
+import { wirePayload } from '../delivery/submit'
 import type { RecordPayload } from '../domain/record'
 import { csvCell, SUMMARY_CSV_HEADER, serverRowEnvelope, toSummaryCsv } from './csv'
 import type { DeliveryEnvelope } from './types'
@@ -75,7 +76,8 @@ export async function buildResearchBundle(input: BundleInput): Promise<ResearchB
     const payload = parsed as RecordPayload
     if (payload.recordId !== row.recordId) { flag('RECORD_ID_MISMATCH', `원본 안의 번호 ${payload.recordId}`); continue }
     if (row.expectedHash) {
-      const actual = await payloadHash(payload).catch(() => null)
+      // 접수 해시는 보낸 모양의 해시다. 기기 원본은 이전 판의 위반 이름이 남아 있을 수 있어 보낼 모양으로 견준다. 서버 원본은 글자 그대로 견준다
+      const actual = await payloadHash(input.source === 'device' ? wirePayload(payload) : payload).catch(() => null)
       if (actual !== row.expectedHash) { flag('HASH_MISMATCH', '원본 내용과 접수 해시가 다름'); continue }
       hashChecked++
     }
@@ -114,7 +116,7 @@ function readme(input: BundleInput, c: BundleCounts, payloads: RecordPayload[]):
     displayMode: '처음 화면 방식(threeD, diagram)', experiencedDisplayModes: '겪은 화면 방식(|로 구분)', startedAt: '시작 시각(UTC, 기기 시계)', completedAt: '확정 시각(UTC, 기기 시계)', durationSeconds: '마지막 사건까지 경과 초. completedAt−startedAt이 아니다',
     pauseCount: '멈춤 횟수', resumeCount: '이어 하기 횟수', timeQuality: '시간 품질(continuous 연속, resumed 이어 함, uncertain 불확실)',
     taskDefinitionVersion: '과제 정의 판', rulesetVersion: '판정 기준 판', measurementSetVersion: '측정값 묶음 판', layoutVersion: '배치 판', judgeEngineVersion: '판정 엔진 판. 계산 채점 규칙 변경(2026-11-10)은 이 판이 아니라 clientAppVersion으로 가른다(읽는 규칙 참고)', sessionConfigVersion: '세션 설정 판', researchProtocolVersion: '연구 절차 판', feedbackPolicyVersion: '피드백 정책 판',
-    errorCount: '비안전 학습 오류 수', errorTypes: '오류 종류:횟수', safetyViolationCount: '안전 위반 수', safetyViolationTypes: '안전 위반 종류:횟수', hintCount: '학생이 요청한 힌트 수. 자동 피드백은 세지 않는다(사건 표의 feedbackShown)',
+    errorCount: '비안전 학습 오류 수', errorTypes: '오류 종류:횟수', safetyViolationCount: '안전 위반 수', safetyViolationTypes: '안전 위반 종류:횟수. s_ppe 보호구, s_engine 시동 OFF 확인, s_lift 리프트 주변 확인, s_motor 롤러 구동 전 확인, s_accel 가속 페달 조작, s_exit 차량 빼기 전 정지 확인', hintCount: '학생이 요청한 힌트 수. 자동 피드백은 세지 않는다(사건 표의 feedbackShown)',
     vehicleVerdict: '기준으로 계산한 실제 차량 판정(pass/fail). 학생 답이 아니다', judgmentCorrect: '판정 항목의 최초 답이 모두 정답이면 true', firstCorrectCount: '최초 답 정답 항목 수', finalCorrectCount: '최종 답 정답 항목 수', requiredCount: '응답 항목 수', unansweredFirstCount: '최초 답이 채점되지 않은 항목 수',
     npcInspectionResult: '마지막 NPC 검사(passed, needsCorrection, notCompleted)', npcInspectionCount: 'NPC 검사 횟수', eventCount: '사건 수', clientAppVersion: '앱 판(기본 판+빌드 커밋). 0.3.1-demo부터 계산 답을 다시 절사하지 않고 채점, 0.3.2-demo부터 계산기, 0.3.3-demo부터 실습장 조명·바닥 겉모습이 달라짐(채점·기록은 같음), 0.3.4-demo부터 안내 있음에만 목적지 표식이 생기고, 두 도움 방식 모두 조작 반응·소리(처음엔 꺼짐, 켰는지는 기록에 없음)가 늘어남(채점·기록은 같음), 0.3.5-demo부터 캐릭터 겉모습(머리가 큰 비례, 학생 키 1.45 m)과 걷기(출발·멈춤에 약 0.2초의 가속·감속, 눌러 가는 경로가 곧아짐)가 달라짐(최고 속도 1.6 m/s와 채점·기록은 같음, 이동 한 번의 소요 시간이 약 0.2초 늘 수 있음), 0.3.6-demo부터 실습장 벽과 이웃 구역에 꾸밈(창문·셔터·문·표지·이웃 실습 구역 물건)이 생김(누를 수 있는 것과 채점·기록은 같음), 0.3.7-demo부터 리허설이 아닌 세션의 학생 코드가 학번(학년·반·번호 네 자리)이 되고 학생이 과제·차시·도움 방식을 고르지 않음(채점·기록 형식은 같음). 이어 하기로 이어진 수행은 처음 시작한 판이 남는다',
     localSaveStatus: '기기 저장 상태', uploadStatus: '전송 상태. 학습 성과와 무관', uploadedAt: '서버 접수 시각', receiptId: '접수번호. 내용 접수 확인일 뿐 신원·정답·적격의 증명이 아니다', payloadHash: '원본 해시(JCS+SHA-256)',
@@ -143,6 +145,7 @@ function readme(input: BundleInput, c: BundleCounts, payloads: RecordPayload[]):
     '- 빈 칸은 값이 없다는 뜻(null)이다. 0이나 오답이 아니다.',
     '- 계산 답(편차·합·최소회전반경) 채점 규칙은 앱 판(clientAppVersion) 0.3.1-demo부터 바뀌었다: 학생 값을 다시 절사하지 않고 기준값과 그대로 비교한다(예: 기준 6.6에 6.69는 오답). 그보다 앞선 판(0.2.x-demo, 0.3.0-demo 배포판)은 학생 값을 절사한 뒤 비교했다(6.69도 정답). judgeEngineVersion은 둘 다 0.1.0이라 이 열로는 가를 수 없다. 이어 하기로 이어진 수행은 처음 시작한 판이 남아 한 수행 안에 두 규칙이 섞일 수 있다. 계산 정오는 firstInput·finalInput으로 다시 채점할 수 있지만 errorCount, errorTypes의 calc, answerSubmitted의 INCORRECT, feedbackShown, NPC 검사 결과는 다시 만들 수 없다.',
     '- 같은 0.3.1-demo부터 정지·상승·차량 빼기(off 단계 하위 행동)의 순서 오류 피드백은 feedbackShown의 feedbackKind가 safety가 아니라 explanatory로 기록된다(안전 오류는 그대로 safety).',
+    '- 안전 위반 이름은 앱 판 0.4.10-demo부터 s_ppe처럼 밑줄로 저장한다. 그 전 판은 s-ppe처럼 붙임표로 저장했고, 위반이 한 번이라도 있는 기록은 이 이름 때문에 서버가 받지 않았다(0.4.10-demo부터 교사가 다시 보내면 이름만 바꾸어 접수된다). summary.csv는 어느 판이든 밑줄 이름으로 적는다. 기기에서 받은 records.jsonl의 payloadJson에는 저장된 붙임표 이름이 그대로 있고 payloadHash는 이름을 바꾸어 보낸 내용의 해시이므로, 그런 줄은 safetyViolationTypes의 이름을 밑줄로 바꾼 뒤 해시를 견준다. 이어 하기로 이어진 수행은 clientAppVersion이 이전 판이어도 밑줄로 저장됐을 수 있다. events.csv의 reasonCode는 어느 판이든 붙임표(SAFETY_s-ppe)다.',
     '- 작은따옴표로 시작하는 칸은 스프레드시트 수식 실행을 막으려고 붙인 것이다. = + - @ 로 시작하는 값에 붙는다. 원래 값은 records.jsonl에 있다.',
     '- AI 대화는 들어 있지 않다. 대화 기록은 교사 화면의 대화 기록 CSV로 따로 받는다.',
     '- 시각은 UTC다. 한국 시각은 9시간을 더한다.', '',

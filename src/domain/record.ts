@@ -4,6 +4,7 @@
 // researchEligible은 승인 4종·runPurpose=research·completed·NPC passed가 모두 참일 때만 true다.
 import { summarizeResponses } from './grading'
 import type { CalculatorEntry, DifficultyMode, StepEvent, TaskRun } from './taskEngine'
+import { contractViolationTypes } from './violationKeys'
 
 export type UsagePhase = 'preview' | 'review' | 'other'
 
@@ -163,7 +164,7 @@ export function buildRecordPayload(run: TaskRun, session: SessionContext, fin: F
     errorCount: run.errorCount,
     errorTypes: run.errorTypes,
     safetyViolationCount: run.safetyViolationCount,
-    safetyViolationTypes: run.safetyViolationTypes,
+    safetyViolationTypes: contractViolationTypes(run.safetyViolationTypes), // 엔진 이름 's-ppe' → 계약 이름 's_ppe'(0.4.10-demo부터)
     hintCount: run.hintCount,
     measurementInputs: summary.measurementInputs,
     calculationAnswers: summary.calculationAnswers,

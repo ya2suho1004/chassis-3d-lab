@@ -6,6 +6,7 @@
 //  - 읽지 못한 응답(HTML·opaque·네트워크 오류·필드 불일치)은 confirmationPending. 서버 미저장을 추정하지 않는다.
 //  - 비밀·인증 헤더·쿼리스트링 없음. payload를 문자열로 이중 인코딩하지 않음.
 import type { RecordPayload } from '../domain/record'
+import { isContractKey, withContractViolationTypes } from '../domain/violationKeys'
 import type { StoredRecord } from '../records/repository'
 import type { DeliveryEnvelope } from '../records/types'
 import { canonicalize, sha256Hex, stripUndefinedKeys, utf8Length } from './jcs'
@@ -45,6 +46,15 @@ export interface SubmitResult { outcome: SubmitOutcome; patch: Partial<DeliveryE
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const HEX64 = /^[0-9a-f]{64}$/
 const isDateTime = (s: unknown) => typeof s === 'string' && !Number.isNaN(Date.parse(s)) && /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(s)
+
+/**
+ * 저장된 원본에서 서버로 보낼 모양을 만든다. 원본은 고치지 않는다. 접수 해시는 이 모양의 해시이므로, 원본과 서버를 견줄 때도 이것을 쓴다.
+ *  - 값이 undefined인 칸을 뺀다(JSON 본문에 실리지 않는다)
+ *  - 이전 판(0.4.9-demo까지)이 붙임표로 저장한 안전 위반 이름을 계약에 맞춘다
+ */
+export function wirePayload(payload: RecordPayload): RecordPayload {
+  return withContractViolationTypes(stripUndefinedKeys(payload))
+}
 
 export function buildRequestBody(payload: RecordPayload): string {
   return JSON.stringify({ protocolVersion: PROTOCOL_VERSION, payload })
@@ -128,9 +138,24 @@ export function rejectedClassSessionNotAllowed(rec: StoredRecord): boolean {
   return rec.envelope.uploadStatus === 'rejected' && rec.envelope.lastErrorCode === 'SESSION_NOT_ALLOWED' && isClassSession(rec.payload.sessionCode)
 }
 
+/**
+ * 이전 판(0.4.9-demo까지)이 안전 위반 이름을 붙임표로 저장해 거절된 기록인가(2026-12-26 3자 검토 가-1).
+ * 서버는 이름 규칙에 어긋난 기록을 저장 전에 거절하므로 서버에 남은 것이 없고, 보낼 때 이름을 맞추므로 같은 거절이 되풀이되지 않는다.
+ * 저장된 이름이 실제로 계약에 어긋나고, 보낼 모양에서는 모두 맞는 기록만 해당한다. 다른 까닭으로 거절된 기록은 걸리지 않는다.
+ * 교사가 전송을 누를 때만 다시 보낸다(자동 재전송 아님). 이름 말고 다른 잘못도 있으면 같은 사유로 다시 거절되고 저장되지 않는다.
+ */
+export function rejectedOnlyByViolationKeys(rec: StoredRecord): boolean {
+  if (rec.envelope.uploadStatus !== 'rejected' || rec.envelope.lastErrorCode !== 'INVALID_PAYLOAD') return false
+  const keysOk = (p: RecordPayload) => Object.keys(p.safetyViolationTypes ?? {}).every(isContractKey)
+  if (keysOk(rec.payload)) return false
+  const wire = wirePayload(rec.payload)
+  if (!keysOk(wire)) return false
+  try { canonicalize(wire); return true } catch { return false }
+}
+
 /** 교사의 '대기 기록 지금 전송'으로 다시 보낼 수 있는 거절 기록 */
 export function resendableRejected(rec: StoredRecord): boolean {
-  return rejectedOnlyByUndefinedKeys(rec) || rejectedOnlyByUnsupportedSchema(rec) || rejectedClassSessionNotAllowed(rec)
+  return rejectedOnlyByUndefinedKeys(rec) || rejectedOnlyByViolationKeys(rec) || rejectedOnlyByUnsupportedSchema(rec) || rejectedClassSessionNotAllowed(rec)
 }
 
 export async function submitRecord(rec: StoredRecord, deps: SubmitDeps): Promise<SubmitResult> {
@@ -147,8 +172,8 @@ export async function submitRecord(rec: StoredRecord, deps: SubmitDeps): Promise
   }
 
   // 1. 로컬 독립 계산: canonical·hash·크기
-  //    서버는 JSON 본문을 받아 해시하므로 본문에 실리지 않는 undefined 칸을 뺀 모양으로 계산한다. 저장된 원본은 고치지 않는다.
-  const wire = stripUndefinedKeys(rec.payload)
+  //    서버는 JSON 본문을 받아 해시하므로 본문과 같은 모양(wirePayload: undefined 칸을 빼고 위반 이름을 맞춤)으로 계산한다. 저장된 원본은 고치지 않는다.
+  const wire = wirePayload(rec.payload)
   let canonical: string
   try { canonical = canonicalize(wire) } catch {
     const code = 'INVALID_PAYLOAD'

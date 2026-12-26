@@ -16,6 +16,9 @@ describe('앱 판 번호 — 커밋 포함(H1)', () => {
   test('기록 계약 상한 64자를 넘지 않는다', () => {
     expect(appVersionString('0.3.0-demo', 'x'.repeat(100)).length).toBeLessThanOrEqual(64)
   })
+  test('끝 번호가 두 자리여도 커밋과 -dirty가 잘리지 않는다', () => {
+    expect(appVersionString('0.4.10-demo', 'abc1234def56-dirty')).toBe('0.4.10-demo+abc1234def56-dirty')
+  })
   test('기록에 쓰는 APP_VERSION이 이 형식이다', () => {
     expect(APP_VERSION.startsWith(`${APP_BASE_VERSION}+`)).toBe(true)
     expect(APP_VERSION.length).toBeLessThanOrEqual(64)
@@ -25,5 +28,5 @@ describe('앱 판 번호 — 커밋 포함(H1)', () => {
     expect(cfg).toMatch(/__APP_COMMIT__/)
     expect(cfg).toMatch(/VERCEL_GIT_COMMIT_SHA/)
   })
-  test('전문가 검토 세션(2026-12-09)부터 기본 판 0.4.9-demo — 0.4.8-demo는 교사 성취 표 정렬, 0.4.7-demo는 안내 없음 작업 목록 섞기·번호 숨김, 순서를 가린 화면의 판을 기록에서 가른다(0.4.6-demo는 안내 없음 중단의 내 답 표 가림, 0.4.5-demo는 정리 화면의 AI 정리, 0.4.4-demo는 정리 화면과 수행 뒤 둘러보기, 0.4.3-demo는 장비 설명 글 정리, 0.4.2-demo는 시작 화면 체험 안내, 0.4.1-demo는 도감 창, 0.4.0-demo는 수업 자료 모으기, 0.3.7-demo는 학번 입장과 수업 주소, 0.3.6-demo는 공간 채우기, 0.3.5-demo는 캐릭터와 움직임, 0.3.4-demo는 손맛, 0.3.3-demo는 빛과 재질, 0.3.2-demo는 계산기, 0.3.1-demo는 채점 규칙 가)', () => { expect(APP_BASE_VERSION).toBe('0.4.9-demo') })
+  test('안전 위반 이름 맞추기(2026-12-26)부터 기본 판 0.4.10-demo — 0.4.9-demo는 전문가 검토 세션, 0.4.8-demo는 교사 성취 표 정렬, 0.4.7-demo는 안내 없음 작업 목록 섞기·번호 숨김, 순서를 가린 화면의 판을 기록에서 가른다(0.4.6-demo는 안내 없음 중단의 내 답 표 가림, 0.4.5-demo는 정리 화면의 AI 정리, 0.4.4-demo는 정리 화면과 수행 뒤 둘러보기, 0.4.3-demo는 장비 설명 글 정리, 0.4.2-demo는 시작 화면 체험 안내, 0.4.1-demo는 도감 창, 0.4.0-demo는 수업 자료 모으기, 0.3.7-demo는 학번 입장과 수업 주소, 0.3.6-demo는 공간 채우기, 0.3.5-demo는 캐릭터와 움직임, 0.3.4-demo는 손맛, 0.3.3-demo는 빛과 재질, 0.3.2-demo는 계산기, 0.3.1-demo는 채점 규칙 가)', () => { expect(APP_BASE_VERSION).toBe('0.4.10-demo') })
 })

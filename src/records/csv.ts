@@ -1,5 +1,6 @@
 // CSV 내보내기 — 요약 행(recordId당 1행). 04 §10: 원 필드명·버전 보존, UTF-8, 고정 헤더, 수식 실행 방지.
 import type { RecordPayload } from '../domain/record'
+import { withContractViolationTypes } from '../domain/violationKeys'
 import type { DeliveryEnvelope } from './types'
 
 export function csvCell(v: unknown): string {
@@ -10,6 +11,7 @@ export function csvCell(v: unknown): string {
   return s
 }
 
+// safetyViolationTypes: 이전 판(0.4.9-demo까지)이 붙임표로 저장한 이름도 새 기록과 같은 이름(s_ppe)으로 푼다. 원본은 고치지 않는다
 const COLUMNS: Array<[string, (p: RecordPayload, e: DeliveryEnvelope) => unknown]> = [
   ['recordId', (p) => p.recordId], ['schemaVersion', (p) => p.schemaVersion], ['anonymousStudentCode', (p) => p.anonymousStudentCode],
   ['classConditionCode', (p) => p.classConditionCode], ['sessionCode', (p) => p.sessionCode], ['sessionSnapshotId', (p) => p.sessionSnapshotId],
@@ -22,7 +24,7 @@ const COLUMNS: Array<[string, (p: RecordPayload, e: DeliveryEnvelope) => unknown
   ['layoutVersion', (p) => p.versions.layoutVersion], ['judgeEngineVersion', (p) => p.versions.judgeEngineVersion], ['sessionConfigVersion', (p) => p.versions.sessionConfigVersion],
   ['researchProtocolVersion', (p) => p.versions.researchProtocolVersion], ['feedbackPolicyVersion', (p) => p.versions.feedbackPolicyVersion],
   ['errorCount', (p) => p.errorCount], ['errorTypes', (p) => Object.entries(p.errorTypes).map(([k, v]) => `${k}:${v}`).join('|')],
-  ['safetyViolationCount', (p) => p.safetyViolationCount], ['safetyViolationTypes', (p) => Object.entries(p.safetyViolationTypes).map(([k, v]) => `${k}:${v}`).join('|')],
+  ['safetyViolationCount', (p) => p.safetyViolationCount], ['safetyViolationTypes', (p) => Object.entries(withContractViolationTypes(p).safetyViolationTypes).map(([k, v]) => `${k}:${v}`).join('|')],
   ['hintCount', (p) => p.hintCount], ['vehicleVerdict', (p) => p.vehicleVerdict], ['judgmentCorrect', (p) => p.judgmentCorrect],
   ['firstCorrectCount', (p) => [...p.measurementInputs, ...p.calculationAnswers, ...p.judgmentAnswers].filter((i) => i.firstCorrect === true).length],
   ['finalCorrectCount', (p) => [...p.measurementInputs, ...p.calculationAnswers, ...p.judgmentAnswers].filter((i) => i.finalCorrect === true).length],

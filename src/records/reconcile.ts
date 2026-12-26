@@ -1,7 +1,7 @@
 // 수업 종료 접수 대조(C2, 설계 05 §12) — 이 기기 기록과 서버 접수를 맞춰 회수할 기록을 찾는다. 순수 로직.
 // 새로 모으는 자료 없음. 이 모듈은 아무것도 지우거나 보내지 않는다. 미접수 원본의 보관·삭제 시점은 연구자·기관 절차가 정한다.
-import { payloadHash, stripUndefinedKeys } from '../delivery/jcs'
-import { resendableRejected } from '../delivery/submit'
+import { payloadHash } from '../delivery/jcs'
+import { resendableRejected, wirePayload } from '../delivery/submit'
 import { csvCell } from './csv'
 import type { Draft, StoredRecord } from './repository'
 import type { UploadStatus } from './types'
@@ -51,8 +51,8 @@ export interface ReconcileResult {
   drafts: number
 }
 
-/** 서버가 받는 JSON 모양으로 해시한다. 진짜 잘못이 있는 원본은 null(대조는 멈추지 않는다) */
-const localHash = (rec: StoredRecord): Promise<string | null> => payloadHash(stripUndefinedKeys(rec.payload)).catch(() => null)
+/** 서버로 보내는 모양으로 해시한다(이전 판이 저장한 위반 이름은 보낼 때 바뀐다). 진짜 잘못이 있는 원본은 null(대조는 멈추지 않는다) */
+const localHash = (rec: StoredRecord): Promise<string | null> => payloadHash(wirePayload(rec.payload)).catch(() => null)
 
 function judge(rec: StoredRecord, hash: string | null, server: ServerReceipt | undefined): { verdict: Verdict; action: string } {
   const env = rec.envelope
