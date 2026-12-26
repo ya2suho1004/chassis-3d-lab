@@ -1,27 +1,12 @@
 // 시험 차량 블렌더 모델 파일 점검: 앱이 기대하는 노드 이름, 외부 다운로드가 필요 없는 압축, 용량, 치수 판정
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { expectSelfContained, readGlb } from './helpers/glb'
 import { TEST_CAR_SPEC, TEST_CAR_WHEELS, fitsTestCar } from '../src/scene/models/TestCarModel'
 
-const path = new URL('../public/assets/models/test-car.glb', import.meta.url)
-const buf = readFileSync(path)
-
-function glbJson(b: Buffer) {
-  expect(b.toString('ascii', 0, 4)).toBe('glTF')
-  expect(b.readUInt32LE(4)).toBe(2)
-  const len = b.readUInt32LE(12)
-  expect(b.toString('ascii', 16, 20)).toBe('JSON')
-  return JSON.parse(b.toString('utf8', 20, 20 + len)) as {
-    nodes: Array<{ name?: string; translation?: number[]; children?: number[] }>
-    materials: Array<{ name?: string }>
-    extensionsUsed?: string[]
-    extensionsRequired?: string[]
-    images?: unknown[]
-  }
-}
+const glb = readGlb('test-car.glb')
+const { j } = glb
 
 describe('시험 차량 모델(test-car.glb)', () => {
-  const j = glbJson(buf)
   const names = j.nodes.map((n) => n.name)
 
   it('뿌리·차체·바퀴 4개 노드가 있다', () => {
@@ -36,18 +21,12 @@ describe('시험 차량 모델(test-car.glb)', () => {
     }
   })
 
-  it('강조 표시에 쓰는 차체색 재질 이름이 Paint다', () => {
-    expect(j.materials.map((m) => m.name)).toContain('Paint')
+  it('앱이 이름으로 찾는 재질이 있다: 강조 표시에 쓰는 차체색 Paint, 제동등 TailLight', () => {
+    expect(j.materials!.map((m) => m.name).sort()).toEqual(['Paint', 'Surface', 'TailLight'])
   })
 
-  it('압축은 앱 안의 해제기로 푸는 meshopt만 쓰고, Draco·그림 파일은 없다(학교망에서 외부 다운로드 없음)', () => {
-    expect(j.extensionsUsed ?? []).toContain('EXT_meshopt_compression')
-    expect(JSON.stringify(j.extensionsUsed ?? [])).not.toContain('draco')
-    expect(j.images ?? []).toHaveLength(0)
-  })
-
-  it('파일이 1 MB 이하다(태블릿·학교망)', () => {
-    expect(buf.length).toBeLessThan(1_000_000)
+  it('파일 하나로 끝난다: meshopt만 쓰고 Draco가 없으며, 그림은 안에 든 webp뿐이고(바깥 주소 없음) 크기 상한을 넘지 않는다(태블릿·학교망)', () => {
+    expectSelfContained(glb, { bytes: 775_000, images: 3, side: 1536 })
   })
 
   it('배치 차량 크기가 모델과 같을 때만 모델을 쓴다', () => {

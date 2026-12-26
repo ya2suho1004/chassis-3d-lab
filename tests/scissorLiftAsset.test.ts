@@ -1,18 +1,11 @@
 // 가위형 리프트·리프트 위 아반떼 블렌더 모델 점검: 노드 이름·위치, 다리 각도 계산, 압축, 용량
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { expectSelfContained, readGlb } from './helpers/glb'
 import { AVANTE_SPEC, SCISSOR, SCISSOR_NODES, fitsScissorLift, scissorPose } from '../src/scene/models/ScissorLiftModel'
 
-type Glb = { nodes: Array<{ name?: string; translation?: number[]; rotation?: number[] }>; extensionsUsed?: string[]; images?: unknown[] }
-function load(name: string): { buf: Buffer; j: Glb } {
-  const buf = readFileSync(new URL(`../public/assets/models/${name}`, import.meta.url))
-  expect(buf.toString('ascii', 0, 4)).toBe('glTF')
-  const len = buf.readUInt32LE(12)
-  return { buf, j: JSON.parse(buf.toString('utf8', 20, 20 + len)) as Glb }
-}
-
 describe('가위형 리프트 모델(scissor-lift.glb)', () => {
-  const { buf, j } = load('scissor-lift.glb')
+  const glb = readGlb('scissor-lift.glb')
+  const { j } = glb
   const at = (n: string) => j.nodes.find((x) => x.name === n)
 
   it('뿌리·고정부와 좌우 발판·다리 노드가 있다', () => {
@@ -41,11 +34,8 @@ describe('가위형 리프트 모델(scissor-lift.glb)', () => {
     expect(scissorPose(SCISSOR.raisedTop).phi).toBeGreaterThan(scissorPose(SCISSOR.restTop).phi)
   })
 
-  it('meshopt만 쓰고 Draco·그림 파일이 없으며 0.5 MB 이하다', () => {
-    expect(j.extensionsUsed ?? []).toContain('EXT_meshopt_compression')
-    expect(JSON.stringify(j.extensionsUsed ?? [])).not.toContain('draco')
-    expect(j.images ?? []).toHaveLength(0)
-    expect(buf.length).toBeLessThan(500_000)
+  it('파일 하나로 끝난다: meshopt만 쓰고 Draco가 없으며, 그림은 안에 든 webp뿐이고(바깥 주소 없음) 크기 상한을 넘지 않는다', () => {
+    expectSelfContained(glb, { bytes: 285_000, images: 3, side: 1024 })
   })
 
   it('배치 리프트 크기(2.2×4.0, 높이 0.4)와 같을 때만 모델을 쓴다', () => {
@@ -55,7 +45,8 @@ describe('가위형 리프트 모델(scissor-lift.glb)', () => {
 })
 
 describe('리프트 위 차량 모델(avante.glb, 1세대 아반떼)', () => {
-  const { buf, j } = load('avante.glb')
+  const glb = readGlb('avante.glb')
+  const { j } = glb
   it('뿌리·차체·바퀴 노드가 있고 바퀴가 공식 제원 축거 2.55에 놓인다', () => {
     const names = j.nodes.map((n) => n.name)
     for (const n of ['Avante', 'Body', 'Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR']) expect(names).toContain(n)
@@ -68,10 +59,8 @@ describe('리프트 위 차량 모델(avante.glb, 1세대 아반떼)', () => {
     expect(Math.abs(flx)).toBeGreaterThan(SCISSOR.w / 2 - 0.62)
     expect(Math.abs(flx)).toBeLessThan(SCISSOR.w / 2)
   })
-  it('meshopt만 쓰고 1 MB 이하다', () => {
-    expect(j.extensionsUsed ?? []).toContain('EXT_meshopt_compression')
-    expect(j.images ?? []).toHaveLength(0)
-    expect(buf.length).toBeLessThan(1_000_000)
+  it('파일 하나로 끝난다: meshopt만 쓰고 Draco가 없으며, 그림은 안에 든 webp뿐이고(바깥 주소 없음) 크기 상한을 넘지 않는다', () => {
+    expectSelfContained(glb, { bytes: 650_000, images: 2, side: 1024 })
     expect(AVANTE_SPEC.d).toBeCloseTo(4.42, 2)
   })
 })

@@ -1,18 +1,12 @@
 // 변속기 시뮬레이터·쇽업소버 분해 장비 블렌더 모델 점검: 노드, 압축, 용량, 치수(앱 상수 = 블렌더 스크립트 상수), 배치 자리 맞춤
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { expectSelfContained, readGlb } from './helpers/glb'
 import raw from '../src/data/layout/layout.dev-provisional.json'
 import { loadSceneLayout } from '../src/scene/layoutModel'
 import { SHOCK_STAND, TRANSMISSION_SIMULATOR, fitsShockStand, fitsTransmissionSimulator } from '../src/scene/models/TrainersModel'
 
 const layout = loadSceneLayout(raw)
-
-function glb(name: string) {
-  const buf = readFileSync(new URL(`../public/assets/models/${name}`, import.meta.url))
-  const len = buf.readUInt32LE(12)
-  const j = JSON.parse(buf.toString('utf8', 20, 20 + len)) as { nodes: Array<{ name?: string }>; extensionsUsed?: string[]; images?: unknown[] }
-  return { buf, j }
-}
 
 /** 스크립트의 `A, B, C = 1, 2, 3` 줄에서 값 읽기 */
 function tuple(script: string, names: string): number[] {
@@ -27,16 +21,14 @@ const cases = [
 ]
 
 describe.each(cases)('$file', ({ file, root }) => {
-  const { buf, j } = glb(file)
+  const glb = readGlb(file)
+  const { j } = glb
   it('뿌리·몸체 노드가 있다', () => {
     const names = j.nodes.map((n) => n.name)
     expect(names).toContain(root); expect(names).toContain('Body')
   })
-  it('meshopt만 쓰고 그림 파일이 없으며 0.25 MB 이하다', () => {
-    expect(j.extensionsUsed ?? []).toContain('EXT_meshopt_compression')
-    expect(JSON.stringify(j.extensionsUsed ?? [])).not.toContain('draco')
-    expect(j.images ?? []).toHaveLength(0)
-    expect(buf.length).toBeLessThan(250_000)
+  it('파일 하나로 끝난다: meshopt만 쓰고 Draco가 없으며, 그림은 안에 든 webp뿐이고(바깥 주소 없음) 크기 상한을 넘지 않는다', () => {
+    expectSelfContained(glb, { bytes: 240_000, images: 3, side: 512 })
   })
 })
 

@@ -9,7 +9,7 @@ import { distanceToFootprint, footprintOf, labelState, type LabelMode, type Pt, 
 import { advanceAlongPath, buildNavGrid, findPath, smoothPath } from './pathfind'
 import { STICK_DEADZONE, approachSpeed, nextWalking, pathArrived, pathRemaining, pathSpeed, stickTargetSpeed, walkPlayback } from './locomotion'
 import { OUTSIDE_DISTANCE, type BrakeRigState } from './brakeRig'
-import { AbsPanel, BrakeTesterBase, CarBody, CheckerSurround, Desk, FootprintFrame, Machine, Person, Pillar, Roller, StaticCar, Stand, ToeGauge, Wall, Wheel, Workbench, useMaterials, type Mats } from './models/models'
+import { AbsPanel, BrakeTesterBase, CarBody, CheckerSurround, Desk, FootprintFrame, Machine, Person, Roller, StaticCar, Stand, ToeGauge, WallSign, Wheel, Workbench, useMaterials, type Mats } from './models/models'
 import { TestCarModel, fitsTestCar } from './models/TestCarModel'
 import { BrakeTesterModel, fitsBrakeTester } from './models/BrakeTesterModel'
 import { AbsPanelModel, fitsAbsPanel } from './models/AbsPanelModel'
@@ -39,8 +39,12 @@ import { CEILING_H, hallBounds } from './Surroundings'
 import { FOG, PALETTE, labBounds, lookFor } from './look/lookConfig'
 import { WorkshopEnv, probePoint } from './look/WorkshopEnv'
 import { makeFloorMaterial } from './look/floorMaterial'
+import { weather } from './look/shopMaterials'
+import { installSurfacePatch } from './look/surfacePatch'
+import { ShopDesk, ShopStand, ShopWorkbench } from './models/ShopKitModel'
 import { KeyLight } from './look/KeyLight'
 import { ToneSetup } from './look/ToneSetup'
+import { FOOT_SHADE_Y, footShadeTexture } from './look/footShade'
 import { FloorShadowBake } from './look/FloorShadowBake'
 
 const Effects = lazy(() => import('./Effects'))
@@ -126,24 +130,10 @@ const BL_RIG_AT = { x: -0.12, z: -0.05 }
 const BL_CAM_BACK = [-0.19, 0.057, 0.03] as const
 
 /** 학생 아바타: 블렌더 캐릭터(걷기·서 있기, 가는 방향으로 돎). 불러오는 중에는 코드 모델 */
-/** 사람 발밑 둥근 그림자(바닥 그림자 굽기에서 빠지므로 따로 둔다) */
-const blobTexture = (() => {
-  let t: THREE.Texture | null = null
-  return () => {
-    if (t) return t
-    const c = document.createElement('canvas'); c.width = c.height = 64
-    const g = c.getContext('2d')!
-    const grd = g.createRadialGradient(32, 32, 2, 32, 32, 31)
-    grd.addColorStop(0, 'rgba(0,0,0,0.55)'); grd.addColorStop(1, 'rgba(0,0,0,0)')
-    g.fillStyle = grd; g.fillRect(0, 0, 64, 64)
-    t = new THREE.CanvasTexture(c)
-    return t
-  }
-})()
 /** size: 그림자 지름(m) — 몸 폭(팔 포함)의 약 1.5배. 학생 0.62 m → 0.95, 교관 0.69 m → 1.05 */
 function BlobShadow({ size = 0.95 }: { size?: number }) {
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false }), [])
-  return <mesh rotation-x={-Math.PI / 2} position-y={0.008} material={mat} renderOrder={1}><planeGeometry args={[size, size]} /></mesh>
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: footShadeTexture(), transparent: true, depthWrite: false }), [])
+  return <mesh rotation-x={-Math.PI / 2} position-y={FOOT_SHADE_Y} material={mat} renderOrder={2}><planeGeometry args={[size, size]} /></mesh>
 }
 
 /** speed: 현재 이동 속도(m/s, Walker의 ref). 걷기 동작 재생 속도를 여기서 프레임마다 정해 rate ref로 넘긴다(React 상태를 거치지 않는다) */
@@ -198,7 +188,7 @@ function EquipmentModel({ e, m, facing, lowSpec, raised, readout, disc, backlash
       const code = <AbsPanel w={e.w} d={e.d} h={e.h} m={m} />
       return <group rotation-y={facing ?? (e.rotation * Math.PI) / 180}>{fitsAbsPanel(e) ? <Suspense fallback={code}><AbsPanelModel readout={readout} /></Suspense> : code}</group>
     }
-    case 'desk': return <Desk w={e.w} d={e.d} h={e.h} m={m} />
+    case 'desk': { const code = <Desk w={e.w} d={e.d} h={e.h} m={m} />; return <Suspense fallback={code}><ShopDesk w={e.w} d={e.d} h={e.h} fallback={code} /></Suspense> }
     case 'toeGauge': return <ToeGauge w={e.w} d={e.d} h={e.h} m={m} />
     case 'lift': return <LiftRig e={e} m={m} lowSpec={lowSpec} raised={raised} car={LIFT_CARS[id] ?? null} />
     case 'vehicle': {
@@ -212,6 +202,7 @@ function EquipmentModel({ e, m, facing, lowSpec, raised, readout, disc, backlash
     case 'stand': {
       const code = <Stand w={e.w} d={e.d} h={e.h} m={m} kind={id.includes('shock') ? 'shock' : 'generic'} />
       if (id === 'shock-absorber-stand-01' && fitsShockStand(e)) return <Suspense fallback={code}><ShockStandModel /></Suspense>
+      if (id === 'lining-shoe-stand-01' || id === 'propshaft-axle-stand-01') return <Suspense fallback={code}><ShopStand kind={id === 'lining-shoe-stand-01' ? 'lining' : 'prop'} w={e.w} d={e.d} h={e.h} fallback={code} /></Suspense>
       return code
     }
     case 'bench':
@@ -225,7 +216,7 @@ function EquipmentModel({ e, m, facing, lowSpec, raised, readout, disc, backlash
         // 디스크 런아웃 연습 장면: 바이스에 물린 허브·디스크 + 옆으로 댄 다이얼 게이지(작업대 위 짐은 치운다)
         return (
           <group>
-            <Workbench w={e.w} d={e.d} h={e.h} m={m} load={null} />
+            <Suspense fallback={null}><ShopWorkbench w={e.w} d={e.d} h={e.h} load={null} fallback={<Workbench w={e.w} d={e.d} h={e.h} m={m} load={null} />} /></Suspense>
             <DiscRunoutRig position={[DISC_RIG_AT.x, e.h, DISC_RIG_AT.z]} ctl={disc.ctl} disc={disc.disc} bezelDeg={disc.bezelDeg} />
           </group>
         )
@@ -234,12 +225,16 @@ function EquipmentModel({ e, m, facing, lowSpec, raised, readout, disc, backlash
         // 차동기어 백래시 연습 장면: 받침대에 물린 캐리어 + 링기어 이빨에 댄 다이얼 게이지
         return (
           <group>
-            <Workbench w={e.w} d={e.d} h={e.h} m={m} load={null} />
+            <Suspense fallback={null}><ShopWorkbench w={e.w} d={e.d} h={e.h} load={null} fallback={<Workbench w={e.w} d={e.d} h={e.h} m={m} load={null} />} /></Suspense>
             <BacklashRig position={[BL_RIG_AT.x, e.h, BL_RIG_AT.z]} st={backlash.st} bl={backlash.bl} bezelDeg={backlash.bezelDeg} held={backlash.held} />
           </group>
         )
       }
-      return <Workbench w={e.w} d={e.d} h={e.h} m={m} load={id.includes('at-mt') || id.includes('endplay') ? 'transmission' : id.includes('parts') || id.includes('toe') ? 'parts' : null} />
+      {
+        const load = id.includes('at-mt') || id.includes('endplay') ? 'transmission' as const : id.includes('parts') || id.includes('toe') ? 'parts' as const : null
+        const code = <Workbench w={e.w} d={e.d} h={e.h} m={m} load={load} />
+        return <Suspense fallback={code}><ShopWorkbench w={e.w} d={e.d} h={e.h} load={load} fallback={code} /></Suspense>
+      }
     default:
       return <mesh position={[0, e.h / 2, 0]}><boxGeometry args={[e.w, e.h, e.d]} /><meshStandardMaterial color={e.color} /></mesh>
   }
@@ -898,11 +893,11 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
     requestRef.current = { x: ev.point.x, z: ev.point.z }
     onSelectEquipment(null)
   }
-  const floorMat = useMemo(() => {
-    const repeat: [number, number] = [Math.max(1, Math.round((mz.xMax - mz.xMin) / 4)), Math.max(1, Math.round((mz.zMax - mz.zMin) / 4))]
-    const hall = hallBounds(layout)
-    return makeFloorMaterial({ min: new THREE.Vector3(hall.xMin, 0, hall.zMin), max: new THREE.Vector3(hall.xMax, CEILING_H, hall.zMax) }, probePoint(layout), repeat)
-  }, [layout, mz.xMax, mz.xMin, mz.zMax, mz.zMin])
+  // 반사 상자 맞춤·그늘 보정을 모든 재질에 건다(재질이 처음 그려지기 전에 — look/surfacePatch.ts)
+  useMemo(() => { const hall = hallBounds(layout); installSurfacePatch({ min: new THREE.Vector3(hall.xMin, 0, hall.zMin), max: new THREE.Vector3(hall.xMax, CEILING_H, hall.zMax) }, probePoint(layout)) }, [layout])
+  const floorMat = useMemo(() => makeFloorMaterial(), [])
+  /** 바닥에 칠한 선: 닳아서 바닥색이 드러난다 */
+  const lineMats = useMemo(() => ({ lane: weather(new THREE.MeshStandardMaterial({ color: PALETTE.lane, roughness: 0.42 }), { stain: 0.3, grime: 0.6, worn: { under: PALETTE.floor, amount: 0.2 } }), edge: weather(new THREE.MeshStandardMaterial({ color: PALETTE.line, roughness: 0.4 }), { stain: 0.4, grime: 0.6, worn: { under: PALETTE.floor, amount: 0.2 } }) }), [])
   const tier = useMemo(() => lookFor(lowSpec), [lowSpec])
   const shadowBounds = useMemo(() => labBounds(layout), [layout])
   /** 조작부는 시험기를 바라보게 둔다(앞면 = 지역 -z) */
@@ -931,7 +926,7 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
       <ToneSetup />
       <color attach="background" args={[PALETTE.background]} />
       <fog attach="fog" args={[PALETTE.background, FOG.near, FOG.far]} />
-      <Surroundings layout={layout} halo={tier.halo} />
+      <Surroundings layout={layout} />
       <hemisphereLight args={[PALETTE.sky, PALETTE.ground, tier.hemi]} />
       <KeyLight bounds={shadowBounds} castShadow={tier.realtimeShadows} />
       <WorkshopEnv layout={layout} resolution={tier.envResolution} />
@@ -943,12 +938,12 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
       {ab && floorOf(ab, 'abs')}
       {/* 시험 차로 흰 차선(사진 27·28) */}
       {tester && [-1, 1].map((s) => (
-        <mesh key={s} rotation-x={-Math.PI / 2} position={[tester.x + s * (tester.w / 2 + 0.25), 0.003, tester.z]}>
-          <planeGeometry args={[0.1, 7]} /><meshStandardMaterial color="#f2f2f2" roughness={0.6} />
+        <mesh key={s} rotation-x={-Math.PI / 2} position={[tester.x + s * (tester.w / 2 + 0.25), 0.003, tester.z]} material={lineMats.lane}>
+          <planeGeometry args={[0.1, 7]} />
         </mesh>
       ))}
-      {/* 벽(막힘): 북·동. 안쪽 면만 보인다 */}
-      {layout.walls.map((w, i) => <Wall key={w.id} from={w.from} to={w.to} inward={wallInward(w.from, w.to)} m={m} sign={i === 0} />)}
+      {/* 벽·기둥은 껍데기(Surroundings)가 그린다. 여기서는 북쪽 벽 안전 표지만 */}
+      {layout.walls.slice(0, 1).map((w) => <WallSign key={w.id} from={w.from} to={w.to} inward={wallInward(w.from, w.to)} m={m} />)}
       {/* 트인 변: 바닥에 초록 띠 */}
       {layout.openings.map((o) => {
         const [x1, z1] = o.from
@@ -957,15 +952,13 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
         const horizontal = Math.abs(z2 - z1) < 1e-6
         return (
           <group key={o.id}>
-            <mesh rotation-x={-Math.PI / 2} position={[(x1 + x2) / 2, 0.01, (z1 + z2) / 2]} receiveShadow>
-              <planeGeometry args={horizontal ? [len, 0.3] : [0.3, len]} />
-              <meshStandardMaterial color={PALETTE.line} roughness={0.5} />
+            <mesh rotation-x={-Math.PI / 2} position={[(x1 + x2) / 2, 0.004, (z1 + z2) / 2]} material={lineMats.edge} receiveShadow>
+              <planeGeometry args={horizontal ? [len, 0.12] : [0.12, len]} />
             </mesh>
             <Html position={[(x1 + x2) / 2, 0.6, (z1 + z2) / 2]} center style={{ pointerEvents: 'none' }}><div className="label3d open">→ {o.connectsTo}</div></Html>
           </group>
         )
       })}
-      {layout.pillars.map((p) => <group key={p.id} position={[p.x, 0, p.z]}><Pillar size={p.size} m={m} /></group>)}
       {layout.equipment.filter((e) => !(vehicle && tester && (e.id === vehicle.id || e.id === tester.id))).map((e) => (
         <Equipment key={e.id} e={e} m={m} facing={facingOf(e)} lowSpec={lowSpec} raised={raisedLiftIds.includes(e.id)} glow={glowIds.includes(e.id)} readout={e.kind === 'panel' ? panelReadout : null} disc={e.id === DISC_BENCH_ID ? discPractice : null} backlash={e.id === BACKLASH_BENCH_ID ? backlashPractice : null} steer={e.id === 'min-turning-radius-01' ? turning : null} selected={selectedId === e.id} highlight={highlightIds.includes(e.id)}
           label={discOpen || blOpen || ttOpen ? null : labelFor(e)} onTap={() => onSelectEquipment(e.id)} />

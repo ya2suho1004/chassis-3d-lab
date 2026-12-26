@@ -1,12 +1,12 @@
 // 공용 조작부 블렌더 모델 점검: 노드, 압축, 용량, 글자 덧붙임 자리(앱 상수 = 블렌더 스크립트 상수)
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { expectSelfContained, readGlb } from './helpers/glb'
 import { ABS_PANEL, fitsAbsPanel } from '../src/scene/models/AbsPanelModel'
 
-const buf = readFileSync(new URL('../public/assets/models/abs-panel.glb', import.meta.url))
+const glb = readGlb('abs-panel.glb')
+const { j } = glb
 const script = readFileSync(new URL('../scripts/blender/build_abs_panel.py', import.meta.url), 'utf8')
-const len = buf.readUInt32LE(12)
-const j = JSON.parse(buf.toString('utf8', 20, 20 + len)) as { nodes: Array<{ name?: string }>; extensionsUsed?: string[]; images?: unknown[] }
 
 /** 스크립트의 `A, B, C = 1, 2, 3` 줄에서 값 읽기 */
 function tuple(names: string): number[] {
@@ -20,11 +20,8 @@ describe('공용 조작부 모델(abs-panel.glb)', () => {
     const names = j.nodes.map((n) => n.name)
     expect(names).toContain('AbsPanel'); expect(names).toContain('Body')
   })
-  it('meshopt만 쓰고 그림 파일이 없으며 0.3 MB 이하다(글자는 앱이 덧붙임)', () => {
-    expect(j.extensionsUsed ?? []).toContain('EXT_meshopt_compression')
-    expect(JSON.stringify(j.extensionsUsed ?? [])).not.toContain('draco')
-    expect(j.images ?? []).toHaveLength(0)
-    expect(buf.length).toBeLessThan(300_000)
+  it('파일 하나로 끝난다: meshopt만 쓰고 Draco가 없으며, 그림은 안에 든 webp뿐이고(바깥 주소 없음) 크기 상한을 넘지 않는다(글자는 앱이 덧붙임)', () => {
+    expectSelfContained(glb, { bytes: 150_000, images: 3, side: 1024 })
   })
   it('글자 덧붙임 자리가 블렌더 스크립트와 같다', () => {
     expect(tuple('W, D, H')).toEqual([ABS_PANEL.w, ABS_PANEL.d, ABS_PANEL.h])

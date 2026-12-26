@@ -1,14 +1,9 @@
 // 세워 둔 실습 차량 모델 2종 점검(k3.glb·pride.glb): 노드·재질 이름, 압축, 용량, 앱 상수 = 블렌더 스크립트 상수
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { expectSelfContained, readGlb } from './helpers/glb'
 import { K3_SPEC, PRIDE_SPEC, fitsK3, fitsPride } from '../src/scene/models/ParkedCarsModel'
 
-interface Gltf { nodes: Array<{ name?: string }>; materials: Array<{ name?: string }>; extensionsUsed?: string[]; images?: unknown[] }
-function load(name: string): { buf: Buffer; j: Gltf } {
-  const buf = readFileSync(new URL(`../public/assets/models/${name}.glb`, import.meta.url))
-  const len = buf.readUInt32LE(12)
-  return { buf, j: JSON.parse(buf.toString('utf8', 20, 20 + len)) as Gltf }
-}
 /** 스크립트의 `A, B = 1, 2` 줄에서 값 읽기 */
 function tuple(script: string, names: string): number[] {
   const m = script.match(new RegExp(`^${names.replace(/ /g, '\\s*')}\\s*=\\s*([^#\\n]+)`, 'm'))
@@ -17,26 +12,23 @@ function tuple(script: string, names: string): number[] {
 }
 
 const CASES = [
-  { name: 'k3', root: 'K3', spec: K3_SPEC, fits: fitsK3, extra: ['Turntables'] },
-  { name: 'pride', root: 'Pride', spec: PRIDE_SPEC, fits: fitsPride, extra: [] as string[] },
+  { name: 'k3', root: 'K3', spec: K3_SPEC, fits: fitsK3, extra: ['Turntables'], limit: { bytes: 750_000, images: 3, side: 1536 } },
+  { name: 'pride', root: 'Pride', spec: PRIDE_SPEC, fits: fitsPride, extra: [] as string[], limit: { bytes: 690_000, images: 2, side: 1024 } },
 ] as const
 
-describe.each(CASES)('$name.glb', ({ name, root, spec, fits, extra }) => {
-  const { buf, j } = load(name)
+describe.each(CASES)('$name.glb', ({ name, root, spec, fits, extra, limit }) => {
+  const glb = readGlb(`${name}.glb`)
+  const { j } = glb
   const script = readFileSync(new URL(`../scripts/blender/build_${name}.py`, import.meta.url), 'utf8')
   it('뿌리·몸체·바퀴 4개 노드가 있다', () => {
     const names = j.nodes.map((n) => n.name)
     for (const n of [root, 'Body', 'Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR', ...extra]) expect(names).toContain(n)
   })
-  it('재질 이름이 정리되어 있다(차체색·유리·타이어·휠)', () => {
-    const mats = j.materials.map((m) => m.name)
-    for (const m of ['Paint', 'Glass', 'Tire', 'Rim', 'Machined', 'HeadLight', 'TailLight']) expect(mats).toContain(m)
+  it('재질은 둘로 합쳐져 있다: 차체 도장(Paint — 투명막 광택)과 나머지(Surface). 부품마다 재질을 나누면 그리기 호출이 는다', () => {
+    expect(j.materials!.map((m) => m.name).sort()).toEqual(['Paint', 'Surface'])
   })
-  it('meshopt만 쓰고 그림 파일이 없으며 0.65 MB 이하다', () => {
-    expect(j.extensionsUsed ?? []).toContain('EXT_meshopt_compression')
-    expect(JSON.stringify(j.extensionsUsed ?? [])).not.toContain('draco')
-    expect(j.images ?? []).toHaveLength(0)
-    expect(buf.length).toBeLessThan(650_000)
+  it('파일 하나로 끝난다: meshopt만 쓰고 Draco가 없으며, 그림은 안에 든 webp뿐이고(바깥 주소 없음) 크기 상한을 넘지 않는다', () => {
+    expectSelfContained(glb, limit)
   })
   it('앱 치수가 블렌더 스크립트 상수와 같다', () => {
     const [L, halfW] = tuple(script, 'L, HALF_W')

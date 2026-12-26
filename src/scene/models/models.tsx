@@ -5,7 +5,7 @@ import { forwardRef, useMemo } from 'react'
 import * as THREE from 'three'
 import { absTesterFaceTexture, cabinetPlateTexture, checkerPlateTexture, dangerSignTexture, rollerTexture, woodTexture } from './textures'
 import { PALETTE } from '../look/lookConfig'
-import { wallShadeTexture } from '../look/lookTextures'
+import { weather } from '../look/shopMaterials'
 
 // ---------- 공통 재질 ----------
 export function useMaterials() {
@@ -20,10 +20,10 @@ export function useMaterials() {
     rim: new THREE.MeshStandardMaterial({ color: '#a8adb2', metalness: 0.85, roughness: 0.3 }),
     disc: new THREE.MeshStandardMaterial({ color: '#7d7f82', metalness: 0.9, roughness: 0.45 }),
     caliper: new THREE.MeshStandardMaterial({ color: '#b71c1c', roughness: 0.5 }),
-    redPaint: new THREE.MeshStandardMaterial({ color: '#c8201e', roughness: 0.55, metalness: 0.15 }),
+    redPaint: weather(new THREE.MeshStandardMaterial({ color: '#a92623', roughness: 0.5 }), { stain: 0.5, grime: 0.8 }),
     rubber: new THREE.MeshStandardMaterial({ map: rollerTexture(), roughness: 0.85 }),
     pit: new THREE.MeshStandardMaterial({ color: '#141414', roughness: 1 }),
-    redChecker: new THREE.MeshStandardMaterial({ map: checkerPlateTexture('#7a2a24', [6, 3]), roughness: 0.6, metalness: 0.4 }),
+    redChecker: weather(new THREE.MeshStandardMaterial({ color: '#6e2723', roughness: 0.5 }), { stain: 0.9, grime: 0.9, checker: { bare: '#77716c' } }),
     olive: new THREE.MeshStandardMaterial({ color: '#5d6146', roughness: 0.75, metalness: 0.2 }),
     yellow: new THREE.MeshStandardMaterial({ color: '#f2d21b', roughness: 0.45 }),
     absFace: new THREE.MeshStandardMaterial({ map: absTesterFaceTexture(), roughness: 0.4 }),
@@ -32,8 +32,8 @@ export function useMaterials() {
     blueChecker: new THREE.MeshStandardMaterial({ map: checkerPlateTexture('#2a47b0', [2, 8]), roughness: 0.5, metalness: 0.35 }),
     woodLight: new THREE.MeshStandardMaterial({ map: woodTexture('light'), roughness: 0.7 }),
     woodDark: new THREE.MeshStandardMaterial({ map: woodTexture('dark'), roughness: 0.65 }),
-    greenFrame: new THREE.MeshStandardMaterial({ color: '#7cc243', roughness: 0.55, metalness: 0.2 }),
-    greyMetal: new THREE.MeshStandardMaterial({ color: '#8d9399', metalness: 0.7, roughness: 0.4 }),
+    greenFrame: weather(new THREE.MeshStandardMaterial({ color: '#5e7f5a', roughness: 0.55 }), { stain: 0.5, grime: 0.8 }),
+    greyMetal: weather(new THREE.MeshStandardMaterial({ color: '#8b8e90', metalness: 0.6, roughness: 0.45 }), { stain: 0.5, grime: 0.8 }),
     castAlu: new THREE.MeshStandardMaterial({ color: '#9fa3a6', metalness: 0.6, roughness: 0.55 }),
     teal: new THREE.MeshStandardMaterial({ color: '#2f8f83', roughness: 0.5, metalness: 0.2 }),
     darkPanel: new THREE.MeshStandardMaterial({ color: '#2b2f33', roughness: 0.6 }),
@@ -41,10 +41,7 @@ export function useMaterials() {
     stoolGreen: new THREE.MeshStandardMaterial({ color: '#3fb79a', roughness: 0.4 }),
     spring: new THREE.MeshStandardMaterial({ color: '#2b2b2b', metalness: 0.5, roughness: 0.4 }),
     orange: new THREE.MeshStandardMaterial({ color: '#ff7a1a', roughness: 0.5 }),
-    // 벽·기둥 아래 띠: 바닥에 닿는 쪽이 어두운 세로 그늘 그림을 곱한다(설계 2026-11-11 §4.6). 천장에 닿는 쪽 그늘은 Surroundings의 윗벽이 맡는다
-    wallWhite: new THREE.MeshStandardMaterial({ color: PALETTE.wallUp, roughness: 0.9, side: THREE.FrontSide }),
-    wallGrey: new THREE.MeshStandardMaterial({ color: PALETTE.wallLow, map: wallShadeTexture('low'), roughness: 0.85, side: THREE.FrontSide }),
-    pillarWhite: new THREE.MeshStandardMaterial({ color: PALETTE.wallUp, roughness: 0.85 }),
+    wallWhite: new THREE.MeshStandardMaterial({ color: PALETTE.wallUp, roughness: 0.9 }),
     sign: new THREE.MeshStandardMaterial({ map: dangerSignTexture(), roughness: 0.6 }),
   }), [])
 }
@@ -285,28 +282,14 @@ export function Desk({ w, d, h, m }: { w: number; d: number; h: number; m: Mats 
   )
 }
 
-// ---------- 건물 ----------
-/** 기둥: 흰색, 아래 1m 회색 (사진 3) */
-export function Pillar({ size, m }: { size: number; m: Mats }) {
-  return (
-    <group>
-      <mesh material={m.pillarWhite} position={[0, 2.1, 0]} castShadow receiveShadow><boxGeometry args={[size, 2.2, size]} /></mesh>
-      <mesh material={m.wallGrey} position={[0, 0.5, 0]} castShadow receiveShadow><boxGeometry args={[size + 0.01, 1.0, size + 0.01]} /></mesh>
-    </group>
-  )
-}
-
-/** 벽: 안쪽 면만 보이게(밖에서 카메라가 볼 때 가리지 않음). 아래 1.1m 회색, 위 흰색 (사진 28) */
-export function Wall({ from, to, inward, m, sign }: { from: [number, number]; to: [number, number]; inward: [number, number]; m: Mats; sign?: boolean }) {
+// ---------- 건물(벽·기둥은 look/ShopShell.tsx) ----------
+/** 벽 안전 표지(사진 28) */
+export function WallSign({ from, to, inward, m }: { from: [number, number]; to: [number, number]; inward: [number, number]; m: Mats }) {
   const [x1, z1] = from, [x2, z2] = to
   const len = Math.hypot(x2 - x1, z2 - z1)
-  const ang = Math.atan2(inward[0], inward[1]) // 평면 법선(+z)을 안쪽으로
-  const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2
   return (
-    <group position={[cx, 0, cz]} rotation-y={ang}>
-      <mesh material={m.wallGrey} position={[0, 0.55, 0]} receiveShadow><planeGeometry args={[len, 1.1]} /></mesh>
-      <mesh material={m.wallWhite} position={[0, 2.25, 0]} receiveShadow><planeGeometry args={[len, 2.3]} /></mesh>
-      {sign && <mesh material={m.sign} position={[len * 0.15, 1.9, 0.01]}><planeGeometry args={[0.5, 0.62]} /></mesh>}
+    <group position={[(x1 + x2) / 2, 0, (z1 + z2) / 2]} rotation-y={Math.atan2(inward[0], inward[1])}>
+      <mesh material={m.sign} position={[len * 0.15, 1.9, 0.01]}><planeGeometry args={[0.5, 0.62]} /></mesh>
     </group>
   )
 }
