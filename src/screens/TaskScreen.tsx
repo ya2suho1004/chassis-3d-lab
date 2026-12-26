@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { feedbackFor, guidanceFor } from '../app/session'
 import { answerFeedbackAllowed } from '../domain/feedbackPolicy'
 import type { RecordPayload, SessionContext } from '../domain/record'
-import { attempt, calculatorKindOf, logCalculation, markFeedbackShown, pauseRun, requestHint, resumeRun, serializeRun, submitResponse, OFF_SUBSTEPS, type OffSubStep, type TaskRun } from '../domain/taskEngine'
+import { attempt, calculatorKindOf, logCalculation, markFeedbackShown, pauseRun, requestHint, resumeRun, serializeRun, submitResponse, type OffSubStep, type TaskRun } from '../domain/taskEngine'
 import { buildRecordPayload } from '../domain/record'
 import type { Repository } from '../records/repository'
 import { createSaveTracker, type SaveState } from '../app/saveRecovery'
@@ -25,6 +25,8 @@ import { NumberField, type FieldIo } from './RecordFields'
 import { CalculatorPanel } from './Calculator'
 import { inspectionIssueOrder, stepIssueLabel, stepsForDisplay } from '../app/stepDisplayOrder'
 import type { CalcEvaluation } from '../app/calculator'
+import { engineConfirmedText, eventLimitNote, formatErrorText, gaugeWaitText, liftConfirmedText, offSubText } from '../app/actionNotes'
+import { OFF_LABEL, offButtons } from '../app/offButtons'
 
 const newId = () => newUuid()
 
@@ -218,6 +220,9 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
     setShown(s)
   }
 
+  /** 기록 한도(사건 200개)에 닿아 조작이 남지 않음 — 모든 조작이 같은 안내를 쓴다(app/actionNotes) */
+  const showLimit = (r: TaskRun) => { setRun(r); setShown(eventLimitNote()) }
+
   /** keepFixList: 고치기로 다른 창으로 옮길 때는 '다시 확인할 항목' 목록을 다음 안내가 뜰 때까지 남긴다(기본 화면과 같게) */
   const openRecord = (stepId: string, keepFixList = false) => {
     const list = listUnderWarning.current
@@ -266,6 +271,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
       return
     }
     const res = attempt(run, { type: 'step', stepId }, newId())
+    if (res.outcome === 'eventLimit') return showLimit(res.run)
     if (res.outcome === 'completed') { setRun(res.run); setShown(null); if (record === stepId) closeRecord(); return }
     if (res.outcome === 'blocked') {
       const kind = res.reasonCode?.startsWith('SAFETY_') ? 'safety' : 'explanatory'
@@ -280,15 +286,23 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
     setRun(res.run)
   }
 
-  const confirmLift = () => { setRun(attempt(run, { type: 'confirmSafety', conditionId: 's-lift' }, newId()).run); setShown({ kind: 'guidance', title: '주변 확인 완료', text: null, plain: done('read') ? '리프트 주변에 사람·장애물이 없음을 확인했습니다. 이제 상승할 수 있습니다.' : '리프트 주변에 사람이 없음을 확인했습니다. 이제 하강할 수 있습니다.' }) }
-  const confirmEngine = () => { setRun(attempt(run, { type: 'confirmSafety', conditionId: 's-engine' }, newId()).run); setShown({ kind: 'guidance', title: '시동 OFF 확인', text: null, plain: '시동이 꺼진 상태를 확인했습니다. 점검을 진행하세요.' }) }
+  // 조작 뒤 문구는 app/actionNotes — 안내 없음에서는 다음 단계를 말하지 않는다
+  /** 안전 확인: 실제로 확인됐을 때만 note 안내를 보인다 */
+  const confirmSafety = (conditionId: string, note: Shown) => {
+    const res = attempt(run, { type: 'confirmSafety', conditionId }, newId())
+    if (res.outcome === 'eventLimit') return showLimit(res.run)
+    setRun(res.run)
+    setShown(res.outcome === 'confirmed' ? note : null)
+  }
+  const confirmLift = () => confirmSafety('s-lift', { kind: 'guidance', title: '주변 확인 완료', text: null, plain: liftConfirmedText(run.difficultyMode, done('read')) })
+  const confirmEngine = () => confirmSafety('s-engine', { kind: 'guidance', title: '시동 OFF 확인', text: null, plain: engineConfirmedText(run.difficultyMode) })
   // off 단계 하위 행동(U2): 정지 → 주변 재확인 → 상승 → 이탈. 근접 게이팅은 off 단계 장비(조작부) 기준.
-  const OFF_LABEL: Record<OffSubStep, string> = { motorOff: 'MOTOR OFF', liftUp: '리프트 상승', exitVehicle: '차량 빼기' }
   const doOffSub = (action: OffSubStep) => {
     const far = needsMove('off')
     if (far) return setShown({ kind: 'guidance', title: '장비로 이동하세요', text: null, plain: `${far} 접근점에 서야 이 단계를 할 수 있습니다.` })
     const res = attempt(run, { type: 'subStep', stepId: 'off', action }, newId())
-    if (res.outcome === 'completed') { setRun(res.run); setShown({ kind: 'guidance', title: OFF_LABEL[action], text: null, plain: action === 'motorOff' ? '롤러 정지. 상승 전에 주변을 다시 확인하세요.' : action === 'liftUp' ? '리프트가 올라갔습니다. 이제 차량을 뺄 수 있습니다.' : '차량을 뺐습니다. 산출·판정을 기록하세요.' }); return }
+    if (res.outcome === 'eventLimit') return showLimit(res.run)
+    if (res.outcome === 'completed') { setRun(res.run); setShown({ kind: 'guidance', title: OFF_LABEL[action], text: null, plain: offSubText(run.difficultyMode, action) }); return }
     if (res.outcome === 'blocked') {
       // 순서 오류(ORDER_)와 안전 오류(SAFETY_)를 엔진 집계와 같게 나눈다(Codex 회의 지적 7)
       const kind = res.reasonCode?.startsWith('SAFETY_') ? 'safety' : 'explanatory'
@@ -299,7 +313,9 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
 
   const hazard = (hazardId: string, label: string) => {
     const res = attempt(run, { type: 'hazard', hazardId }, newId())
+    if (res.outcome === 'eventLimit') return showLimit(res.run)
     if (res.outcome === 'blocked') return show(res.run, { kind: 'safety', title: `안전 위반 — ${label}`, text: feedbackFor(task, res.feedbackKey) }, res.feedbackKey)
+    if (res.outcome !== 'ignored') { setRun(res.run); return setShown(null) }
     setShown({ kind: 'guidance', title: label, text: null, plain: '지금 상태에서는 위험하지 않은 행동입니다(기록하지 않음).' })
   }
 
@@ -308,8 +324,11 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
     listUnderWarning.current = null
     const raw = inputs[itemId] ?? ''
     const res = submitResponse(run, itemId, raw, newId())
+    if (res.outcome === 'eventLimit') return showLimit(res.run)
     if (res.outcome === 'ignored') return setShown({ kind: 'guidance', title: '값을 입력하세요', text: null, plain: `${ITEM_LABEL[itemId]} 칸이 비어 있습니다.` })
-    if (res.outcome === 'invalid') return show(res.run, { kind: 'explanatory', title: '입력 형식 오류', text: null, plain: res.reasonCode === 'FORMAT_INTEGER_REQUIRED' ? (isTurning ? '정수만 입력합니다 (예: 30).' : '정수만 입력합니다 (예: 240).') : '숫자만 입력합니다 (예: 6.6).' }, null)
+    if (res.outcome === 'invalid') return show(res.run, { kind: 'explanatory', title: '입력 형식 오류', text: null, plain: formatErrorText(res.reasonCode, isTurning) }, null)
+    // 저장·맞음 안내는 실제로 채점·저장된 때만(멈춤 중 같은 뜻밖의 결과에는 아무 말도 하지 않는다)
+    if (res.outcome !== 'graded') { setRun(res.run); return setShown(null) }
     // 무안내 모드: 필수 응답 6개의 최초 답이 모두 저장되기 전에는 정오를 알려 주지 않는다(feedbackPolicy, 제안 상태)
     if (!answerFeedbackAllowed(res.run)) {
       setRun(res.run)
@@ -334,15 +353,15 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
 
   const hint = () => {
     const res = requestHint(run, newId())
-    if (res.outcome === 'eventLimit') { setRun(res.run); return setShown({ kind: 'guidance', title: '기록 한도', text: null, plain: '이벤트 기록 한도(200개)에 닿아 힌트를 기록할 수 없습니다. ‘중단하고 끝내기’로 저장하고 교사에게 알리세요.' }) }
+    if (res.outcome === 'eventLimit') return showLimit(res.run)
     const next = task.steps.find((s) => s.stepId === run.nextStepId)
     show(res.run, { kind: 'hint', title: '힌트', text: null, plain: next ? `다음 할 일: ${next.instruction}` : '남은 단계가 없습니다. NPC 검사를 받으세요.' }, 'hint_next_step')
   }
 
   const inspect = () => {
     const r = inspectPerformance(run)
+    if (!r.recorded) return showLimit(r.run)
     setRun(r.run)
-    if (!r.recorded) return setShown({ kind: 'guidance', title: '기록 한도', text: null, plain: '이벤트 기록 한도(200개)에 닿아 NPC 검사를 기록할 수 없습니다. ‘중단하고 끝내기’로 저장하고 교사에게 알리세요.' })
     // G1: 무안내·최초 답 미완료면 적은 칸의 정오를 숨긴 목록만 보인다(게임 화면 교관 검사도 이 함수를 거친다)
     setInspection({ result: r.result, ...visibleInspection(r.run, r.issues) })
     if (r.result === 'passed') void finish(r.run, 'completed')
@@ -356,7 +375,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
   const shownL = m.left === null ? null : Math.round(m.left * rise)
   const shownR = m.right === null ? null : Math.round(m.right * rise)
   // measuring: 페달 뒤 숫자가 올라가는 동안. 좌·우 칸을 닫아 둔다(설계 §2, Codex 지적 9)
-  const gauge = { axle: done('enter') ? `${m.axleWeight} ${m.unit}` : '---', lr: done('press') ? `L ${shownL}   R ${shownR}  (${m.unit})` : done('motor') ? '측정 대기 — 페달을 밟으세요' : '---', hold: done('press') && rise >= 1, measuring: done('press') && rise < 1 }
+  const gauge = { axle: done('enter') ? `${m.axleWeight} ${m.unit}` : '---', lr: done('press') ? `L ${shownL}   R ${shownR}  (${m.unit})` : done('motor') ? gaugeWaitText(run.difficultyMode) : '---', hold: done('press') && rise >= 1, measuring: done('press') && rise < 1 }
   /** 작업 목록(서랍·기본 화면) 칸. 기록 창과 같은 값·제출 함수를 쓴다(설계 §9) */
   const listIo: FieldIo = {
     value: (id) => inputs[id] ?? '',
@@ -389,11 +408,8 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
     if ((stepId === 'tire' || stepId === 'equip') && !run.satisfiedSafety.includes('s-engine')) out.push({ key: 'engine', label: '시동 OFF 확인', onClick: confirmEngine })
     if (stepId === 'lower' && !run.satisfiedSafety.includes('s-lift')) out.push({ key: 'lift', label: '주변 확인', onClick: confirmLift })
     if (stepId === 'off') {
-      for (const a of OFF_SUBSTEPS) {
-        if (a === 'liftUp' && run.offProgress.includes('motorOff') && !run.satisfiedSafety.includes('s-lift')) out.push({ key: 'lift-' + a, label: '주변 확인', onClick: confirmLift })
-        const isDone = run.offProgress.includes(a)
-        out.push({ key: a, label: OFF_LABEL[a] + (isDone ? ' ✓' : ''), onClick: () => doOffSub(a), disabled: isDone, cls: isDone ? 'done' : '' })
-      }
+      // 버튼 목록은 app/offButtons — 안내 없음은 '주변 확인'이 처음부터 끝까지 맨 뒤에 있다
+      for (const { key, label, action, done: isDone } of offButtons(run)) out.push(action === 'confirmLift' ? { key, label, onClick: confirmLift } : { key, label, onClick: () => doOffSub(action), disabled: isDone, cls: isDone ? 'done' : '' })
     } else {
       const far = needsMove(stepId)
       out.push({ key: 'do', label: far ? '이동 필요' : recordLabel(task, stepId) ?? '수행', onClick: () => doStepRef.current(stepId), cls: far ? 'far' : '' })
@@ -463,7 +479,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
             {!isTurning && <button className="danger" onClick={() => hazard('accelerate', '가속 페달 밟기')}>가속 페달 밟기</button>}
             {!isTurning && <button className="danger" onClick={() => hazard('exitVehicle', '차량 빼기')}>차량 빼기</button>}
           </div>
-          {!isTurning && <p className="small">빨간 버튼은 잘못된 조작을 시험해 보는 용도입니다(실제 실습장에서는 하지 마세요).</p>}
+          {!isTurning && <p className="small">빨간 버튼은 실제로 하면 안 되는 위험한 조작이에요. 위험한 때 누르면 안전 위반으로 기록돼요.</p>}
         </section>
 
 {isTurning ? (

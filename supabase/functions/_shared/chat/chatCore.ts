@@ -132,8 +132,8 @@ export async function handleChat(contentType: string | null, body: string, deps:
   const all = await deps.countToday(req.sessionCode, null, since)
   if (all >= s.dailyCap) return fail('LIMIT_SESSION', false, Math.max(0, s.capPerStudent - mine))
 
-  const q = maskPersonalInfo(req.question)
-  const history = req.history.map((t) => ({ q: maskPersonalInfo(t.q).text, a: t.a }))
+  const q = maskPersonalInfo(req.question, req.anonymousStudentCode)
+  const history = req.history.map((t) => ({ q: maskPersonalInfo(t.q, req.anonymousStudentCode).text, a: t.a }))
   const mode = req.difficultyMode === 'guided' ? 'guided' : 'unguided' // 평가(시간제한) 단계도 정답 금지 쪽으로 다룬다
   const system = buildSystemPrompt(deps.context, { mode, stepId: req.stepId, taskId: req.taskId ?? null })
   const m = deps.model()

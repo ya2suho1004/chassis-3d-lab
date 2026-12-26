@@ -7,7 +7,7 @@ import type { SessionContext } from '../domain/record'
 import type { DifficultyMode } from '../domain/taskEngine'
 import type { ApprovedTask } from '../domain/types'
 import type { Draft, Repository } from '../records/repository'
-import { startOrResume } from '../app/saveRecovery'
+import { pointerDraftSession, startOrResume, unfinishedLine } from '../app/saveRecovery'
 import { NO_RECORD_CODE } from '../records/memoryRepository'
 import { TeacherPanel } from './TeacherPanel'
 import { lessonAttemptRole } from '../app/lesson'
@@ -18,7 +18,7 @@ import { CLASS_START_NOTE } from '../delivery/autoSend'
 // 학생은 학번(리허설 세션은 가상 코드)만 넣는다. 과제·차시·도움 방식은 교사가 정하고(교사 화면 또는 수업 주소), 여기서는 '오늘 과제' 한 줄로만 보인다.
 // 교사 설정이 없는 기기는 기본값(시연 세션 · 첫 과제 · 1~2차시 연습 · 안내 있음 · 진입 방향 없음)으로 들어간다.
 export function StartScreen({ repo, onStart, onFoundDraft, classLink, autoSend = false, sendTick = 0, onTeacherSent }: { repo: Repository; onStart: (s: SessionContext, t: ApprovedTask, m: DifficultyMode, noRecord?: boolean) => Promise<string | null>
-  /** 같은 코드·세션의 끝내지 않은 초안을 찾았을 때(D4) — 이어서 하기 화면으로. startFresh는 오늘 과제로 새 수행을 시작한다 */
+  /** 같은 코드의 끝내지 않은 초안(같은 세션이거나 현재 포인터)을 찾았을 때(D4) — 이어서 하기 화면으로. startFresh는 오늘 과제로 새 수행을 시작한다 */
   onFoundDraft?: (d: Draft, startFresh: () => Promise<void>) => void
   /** 앱이 열릴 때 읽은 수업 주소(main.tsx). 읽지 못했으면 안내를 보이고, 기기에 저장하지 못한 설정은 이번 화면에서만 쓴다 */
   classLink?: ClassLinkTaken
@@ -51,6 +51,11 @@ export function StartScreen({ repo, onStart, onFoundDraft, classLink, autoSend =
   }
   useEffect(() => { void refreshCounts() }, [repo, sendTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 끝내지 않은 수행이 있다는 사실만 한 줄로 알린다(3자 검토 2026-12-26 가-6). 누구 것인지는 읽지 않는다
+  const [leftSession, setLeftSession] = useState<string | null>(null)
+  useEffect(() => { void pointerDraftSession(repo).then(setLeftSession) }, [repo])
+  const unfinished = unfinishedLine(leftSession, sessionCode)
+
   /** 교사 설정이 바뀌면 오늘 과제·입장 방식도 그 값을 따른다(위에서 설정으로 계산) */
   const applyPreset = (p: TeacherPreset | null) => setPreset(p)
 
@@ -66,8 +71,8 @@ export function StartScreen({ repo, onStart, onFoundDraft, classLink, autoSend =
         const err = await onStart(createDemoSession({ studentCode: v.code, sessionCode, attemptRole: lessonAttemptRole(phase), usagePhase: phase, vehicleEntryDirection: entryDir, task, difficultyMode: mode }), task, mode, noRecord)
         if (err) setError(err)
       }
-      // D4: 현재 수행 포인터가 사라져도 같은 코드·같은 세션의 끝내지 않은 초안이 이 기기에 있으면 이어서 하기로 보낸다
-      await startOrResume({ listDrafts: () => repo.listDrafts(), code: v.code, sessionCode, begin, onFound: noRecord ? undefined : onFoundDraft })
+      // D4: 현재 수행 포인터가 사라져도 같은 코드·같은 세션의 끝내지 않은 초안이 이 기기에 있으면 이어서 하기로 보낸다. 포인터의 초안은 세션이 달라도 코드가 같으면 보낸다
+      await startOrResume({ listDrafts: () => repo.listDrafts(), code: v.code, sessionCode, currentRecordId: repo.getCurrentRecordId(), begin, onFound: noRecord ? undefined : onFoundDraft })
     } catch (e) {
       setError(`시작하지 못했습니다: ${(e as Error).message || String(e)} — 이 문구를 교사에게 알려 주세요.`)
     } finally {
@@ -90,6 +95,7 @@ export function StartScreen({ repo, onStart, onFoundDraft, classLink, autoSend =
         </ol>
       </section>
       <section className="card">
+        {unfinished && <p className="start-unfinished">{unfinished}</p>}
         <label>
           {entry.label} ({entry.example})
           <input value={code} onChange={(e) => setCode(e.target.value)} placeholder={entry.placeholder} inputMode={entry.inputMode} maxLength={4}

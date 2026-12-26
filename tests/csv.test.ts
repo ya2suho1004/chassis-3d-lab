@@ -30,7 +30,7 @@ describe('CSV — 요약 행', () => {
     expect(header).toContain('uploadStatus')
     expect(row).toContain('00000000-0000-4000-8000-000000000001')
     expect(row).toContain('calc:1')
-    expect(row).toContain('s-ppe:1')
+    expect(row).toContain('s_ppe:1') // 옛 기록의 붙임표 이름도 새 기록과 같은 이름으로 나온다(0.4.10-demo)
     expect(row).toContain(',pending,')
   })
 

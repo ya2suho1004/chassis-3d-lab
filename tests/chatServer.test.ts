@@ -84,6 +84,26 @@ describe('개인정보·정답 유출 차단', () => {
     for (const s of ['D-77', 'REC-SECRET-1', 'DEMO-ONLY', '010-1234-5678']) expect(sent).not.toContain(s)
     expect(h.logs[0]).toMatchObject({ question_masked: '저 [가림]인데 [가림]로 알려줘요', masked_patterns: ['phone', 'classroom'], anonymous_student_code: 'D-77', record_id: 'REC-SECRET-1' })
   })
+  test('질문·지난 질문에 적은 학번은 AI로 가는 글과 서버에 남는 글 모두에서 가려진다(3자 검토 2026-12-26 가-7)', async () => {
+    const h = harness()
+    const res = await h.chat(req({ anonymousStudentCode: '2211', question: '저 2211이고 2-2-11번인데 짝은 학번 2212예요. (240-200)/600*100은 맞아요?', history: [{ q: '2/2/11 왔어요', a: '안녕하세요' }] }))
+    expect(res).toMatchObject({ ok: true, masked: ['studentCode', 'studentCode', 'studentNumber'] })
+    const c = h.calls[0]!
+    expect(c.question).toBe('저 [가림]이고 [가림]번인데 짝은 학번 [가림]예요. (240-200)/600*100은 맞아요?')
+    expect(c.history[0]!.q).toBe('[가림] 왔어요')
+    expect(JSON.stringify(c)).not.toMatch(/2211|2212|2-2-11|2\/2\/11/)
+    expect(h.logs[0]!.question_masked).toBe(c.question)
+    expect(h.logs[0]!.masked_patterns).toEqual(['studentCode', 'studentCode', 'studentNumber'])
+  })
+  test('가상 코드도 가린다', async () => {
+    const h = harness()
+    await h.chat(req({ question: '나 d-01인데 편차가 뭐야?' }))
+    expect(h.calls[0]!.question).toBe('나 [가림]인데 편차가 뭐야?')
+    expect(h.logs[0]!.question_masked).toBe('나 [가림]인데 편차가 뭐야?')
+  })
+  test('채팅 창 안내는 학번도 쓰지 말라고 한다', () => {
+    expect(readFileSync('src/chat/ChatPanel.tsx', 'utf8')).toContain('이름·학번·전화번호 등 개인정보를 쓰지 마세요')
+  })
   test('시스템 프롬프트에 사례 측정값이 없고, 무안내·평가 단계는 정답 금지 규칙이 들어간다', async () => {
     const h = harness()
     await h.chat(req({ difficultyMode: 'unguided' })); await h.chat(req({ difficultyMode: 'timedAssessment' })); await h.chat(req({ difficultyMode: 'guided' }))

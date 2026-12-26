@@ -1,5 +1,5 @@
 // 이어 하기 화면의 오늘 과제 줄(설계 2026-11-14-student-number-and-class-link §7, 독립 검토 뒤 고침).
-// 끝내지 않은 수행이 있는 기기는 앱이 열리면 시작 화면을 건너뛴다. 새 수업 주소가 와도 학생이 차이를 알 수 있게 사실만 보인다(버리라고 권하지 않음).
+// 이 화면은 학번(가상 코드)을 다시 넣어 맞은 뒤에만 뜬다(2026-12-26 가-6). 이어 할 수행이 오늘 과제와 다르면 사실만 보인다(어느 쪽도 권하지 않음).
 import fs from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -58,7 +58,7 @@ describe('이어 하기 — 오늘 과제와 다를 때만 한 줄', () => {
 })
 
 describe('이어 하기 화면', () => {
-  const render = (p: Partial<Parameters<typeof ResumeScreen>[0]>) => renderToStaticMarkup(createElement(ResumeScreen, { draft: draftOf({ task: 2, usagePhase: 'review', mode: 'unguided' }), onResume: () => {}, onDiscard: () => {}, ...p }))
+  const render = (p: Partial<Parameters<typeof ResumeScreen>[0]>) => renderToStaticMarkup(createElement(ResumeScreen, { draft: draftOf({ task: 2, usagePhase: 'review', mode: 'unguided' }), onResume: () => {}, onStartFresh: () => {}, onReenter: () => {}, ...p }))
   const text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
   test('수행 정보 줄에 차시가 들어간다', () => {
@@ -71,7 +71,8 @@ describe('이어 하기 화면', () => {
     expect(t).toContain('오늘 과제(선생님이 정함) X · 1~2차시 연습 · 안내 있음(견습)')
     expect(t).toContain('수업 주소를 읽지 못했어요. 선생님께 알려 주세요.')
     expect(t).toContain('이어서 하기')
-    expect(t).toContain('새 수행 시작 (이 초안 버리기)')
+    expect(t).toContain('새 수행 시작 (하던 수행은 그대로 둬요)')
+    expect(t).toContain('학번 다시 넣기')
   })
   test('앱이 이어 하기 화면에 오늘 과제 줄과 주소 안내를 넘긴다(저장된 교사 설정 또는 저장 못 한 주소 설정)', () => {
     const app = fs.readFileSync('src/App.tsx', 'utf8')
