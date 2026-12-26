@@ -25,6 +25,8 @@
 | ① 안내 있음 · 제동력 | 제동력 사례 1 `case-rear-ok-240-200-600` | 1~2차시 연습(`p`) | 안내 있음(`g`) | `https://chassis-3d-lab.vercel.app/#v=1&s=REH-EXPERT&t=case-rear-ok-240-200-600&p=p&m=g&d=x` |
 | ② 안내 없음 · 최소회전반경 | 최소회전반경 사례 1 `case-left-35-30-2.7` | 5차시 정리(`r`) | 안내 없음(`u`) | `https://chassis-3d-lab.vercel.app/#v=1&s=REH-EXPERT&t=case-left-35-30-2.7&p=r&m=u&d=x` |
 
+**보완(2026-12-26)**: 교사 화면이 만드는 두 주소는 이제 `v=2`와 사례 부호를 쓴다(측정값·판정이 주소에 보이지 않게, 0.4.11-demo). ① `#v=2&s=REH-EXPERT&t=b1&p=p&m=g&d=x`, ② `#v=2&s=REH-EXPERT&t=t1&p=r&m=u&d=x`. 위 표의 `v=1` 주소와 이미 인쇄한 QR도 그대로 열린다.
+
 - 5차시 정리는 안내 없음으로 고정된다(`lessonMode`). 그래서 ②는 학생의 5차시 정리와 같은 조건이다.
 - 수행 역할은 학생과 같은 규칙을 따른다. ①은 연습(practice), ②는 주수행(primary)이다.
 

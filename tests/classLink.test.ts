@@ -2,6 +2,7 @@
 // 교사 설정을 주소의 # 뒤에 담아 학생 기기에 전달한다. 서버 요청에 실리지 않고, 개인 정보는 담지 않는다.
 import { describe, expect, test, vi } from 'vitest'
 import { CLASS_LINK_FORMAT, CLASS_LINK_MAX, classLinkUrl, readClassLink, takeClassLink } from '../src/app/classLink'
+import { codeForCaseId } from '../src/app/caseCode'
 import { caseKey, parsePreset, type TeacherPreset } from '../src/app/teacherPreset'
 import { listTasks } from '../src/app/session'
 import { SESSIONS, selectableSession } from '../src/app/sessions'
@@ -25,15 +26,15 @@ function allPresets(): TeacherPreset[] {
 }
 
 describe('주소 만들기', () => {
-  test('형식: # 뒤에 판(v)·세션(s)·과제 사례(t)·차시(p)·도움 방식(m)·진입 방향(d)만 짧게 적는다', () => {
-    expect(CLASS_LINK_FORMAT).toBe('1')
-    expect(classLinkUrl(PROD, p0)).toBe(`${PROD}#v=1&s=DEMO-ONLY&t=${known[0]}&p=p&m=g&d=x`)
+  test('형식: # 뒤에 판(v)·세션(s)·과제 사례 부호(t)·차시(p)·도움 방식(m)·진입 방향(d)만 짧게 적는다', () => {
+    expect(CLASS_LINK_FORMAT).toBe('2')
+    expect(classLinkUrl(PROD, p0)).toBe(`${PROD}#v=2&s=DEMO-ONLY&t=b1&p=p&m=g&d=x`)
     expect(classLinkUrl(PROD, { ...p0, sessionCode: 'REH-L5', caseId: known[3]!, usagePhase: 'review', difficultyMode: 'unguided', vehicleEntryDirection: 'south' }))
-      .toBe(`${PROD}#v=1&s=REH-L5&t=${known[3]}&p=r&m=u&d=s`)
+      .toBe(`${PROD}#v=2&s=REH-L5&t=t2&p=r&m=u&d=s`)
   })
 
   test('바탕 주소의 # 값은 떼고 붙인다', () => {
-    expect(classLinkUrl('http://127.0.0.1:4325/#v=1&s=X', p0)).toBe(`http://127.0.0.1:4325/#v=1&s=DEMO-ONLY&t=${known[0]}&p=p&m=g&d=x`)
+    expect(classLinkUrl('http://127.0.0.1:4325/#v=1&s=X', p0)).toBe(`http://127.0.0.1:4325/#v=2&s=DEMO-ONLY&t=b1&p=p&m=g&d=x`)
   })
 
   test('운영 주소에 붙인 모든 설정 조합이 106자(QR 한도) 안이고, 읽으면 같은 설정이 나온다', () => {
@@ -76,8 +77,8 @@ describe('주소 읽기', () => {
   })
 
   test('판이 다르면 적용하지 않는다', () => {
-    expect(readClassLink(withParam('v', '2'), known)).toEqual({ kind: 'bad', reason: 'version' })
-    expect(readClassLink(ok.replace('v=1&', ''), known)).toEqual({ kind: 'bad', reason: 'version' })
+    expect(readClassLink(withParam('v', '3'), known)).toEqual({ kind: 'bad', reason: 'version' })
+    expect(readClassLink(ok.replace('v=2&', ''), known)).toEqual({ kind: 'bad', reason: 'version' })
   })
 
   test('잠긴 세션(연구, IRB 전)·모르는 세션은 적용하지 않는다', () => {
@@ -105,8 +106,10 @@ describe('주소 읽기', () => {
   })
 
   test('세션이 정한 차시·도움 방식은 주소로 바꿀 수 없다(applySessionRules)', () => {
-    const r = readClassLink(`${PROD}#v=1&s=REH-L5&t=${known[0]}&p=p&m=g&d=n`, known)
-    expect(r).toEqual({ kind: 'ok', preset: { sessionCode: 'REH-L5', caseId: known[0], usagePhase: 'review', difficultyMode: 'unguided', vehicleEntryDirection: 'north' } })
+    for (const vt of [`v=1&s=REH-L5&t=${known[0]}`, `v=2&s=REH-L5&t=${codeForCaseId(known[0]!)}`]) {
+      const r = readClassLink(`${PROD}#${vt}&p=p&m=g&d=n`, known)
+      expect(r).toEqual({ kind: 'ok', preset: { sessionCode: 'REH-L5', caseId: known[0], usagePhase: 'review', difficultyMode: 'unguided', vehicleEntryDirection: 'north' } })
+    }
   })
 })
 

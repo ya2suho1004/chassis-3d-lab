@@ -32,8 +32,11 @@ import { decodeWithCv, hasCv } from './helpers/qrDecode'
 
 const PROD = 'https://chassis-3d-lab.vercel.app/'
 const known = listTasks().map(caseKey)
-const URL_1 = `${PROD}#v=1&s=REH-EXPERT&t=case-rear-ok-240-200-600&p=p&m=g&d=x`
-const URL_2 = `${PROD}#v=1&s=REH-EXPERT&t=case-left-35-30-2.7&p=r&m=u&d=x`
+const URL_1 = `${PROD}#v=2&s=REH-EXPERT&t=b1&p=p&m=g&d=x`
+const URL_2 = `${PROD}#v=2&s=REH-EXPERT&t=t1&p=r&m=u&d=x`
+/** 2026-12-26 전에 나눠 준 주소(사례 이름이 든 v=1) — 계속 열려야 한다 */
+const OLD_1 = `${PROD}#v=1&s=REH-EXPERT&t=case-rear-ok-240-200-600&p=p&m=g&d=x`
+const OLD_2 = `${PROD}#v=1&s=REH-EXPERT&t=case-left-35-30-2.7&p=r&m=u&d=x`
 
 describe('세션 정의와 입장 코드', () => {
   test('REH-EXPERT: 종류 리허설, 이름표 전문가 검토, 차시·도움 방식은 주소가 정함(null), 잠금 없음', () => {
@@ -82,6 +85,9 @@ describe('전문가 검토용 주소 2개', () => {
       expect(readClassLink(url, known)).toEqual({ kind: 'ok', preset })
       expect(lessonMode(preset.usagePhase, preset.difficultyMode)).toBe(preset.difficultyMode)
     }
+  })
+  test('이미 나눠 준 옛 주소(v=1)도 같은 설정으로 열린다', () => {
+    expect([OLD_1, OLD_2].map((url) => readClassLink(url, known))).toEqual(EXPERT_LINKS.map(({ preset }) => ({ kind: 'ok', preset })))
   })
   test('두 주소로 시작한 수행이 스냅샷을 찾는다(사례·모드·차시가 맞음)', () => {
     const [a, b] = EXPERT_LINKS.map(({ preset }) => {
@@ -278,6 +284,8 @@ describe('같은 탭에서 수업 주소를 바꿔 열면 다시 읽는다(# 값
   test('isClassLinkHref: # 뒤가 수업 주소 형식(v=)일 때만 참', () => {
     expect(isClassLinkHref(URL_1)).toBe(true)
     expect(isClassLinkHref(URL_2)).toBe(true)
+    expect(isClassLinkHref(OLD_1)).toBe(true)
+    expect(isClassLinkHref(OLD_2)).toBe(true)
     expect(isClassLinkHref(`${PROD}#v=9&s=X`)).toBe(true) // 판이 다른 주소도 다시 읽어 시작 화면이 '읽지 못했어요'를 보이게
     expect(isClassLinkHref(`${PROD}?q=high#v=1&s=REH-EXPERT`)).toBe(true)
     for (const href of [PROD, `${PROD}#`, `${PROD}#top`, `${PROD}#version`, `${PROD}#s=REH-EXPERT&v=1`, `${PROD}?v=1`]) expect(isClassLinkHref(href), href).toBe(false)
