@@ -6,6 +6,7 @@
 # Blender 좌표: X 동서(장면 x), Y 남북(장면 -z), Z 위. 남쪽(장면 +z) 끝에 고정 핀이 있고 북쪽 끝이 미끄러진다.
 # 노드(좌 L·우 R마다): Runway_*(발판 윗면 가운데, 앱이 높이 y를 바꾼다), ArmBase_*(바닥 고정 핀, 앱이 rotation.x = φ),
 #   ArmTop_*(발판 밑 고정 핀, 앱이 y = 발판 높이 − DECK, rotation.x = −φ). φ = asin((발판 높이 − DECK − PIN_Z) / ARM).
+#   Cylinder_*(실린더 통, 바닥틀의 아래 핀), Rod_*(실린더 막대, 위 다리의 핀). 둘 다 앱이 cylinderPose로 두 핀을 잇는 방향으로 돌리고, 막대는 통 안에서만 드나든다.
 import bpy, bmesh, math, os, sys
 from mathutils import Vector
 
@@ -23,6 +24,10 @@ PIN_Z = 0.10             # 바닥 고정 핀 높이
 PIN_Y = -0.90            # 고정 핀의 Blender y(= 장면 z +0.90)
 ARM = 1.90               # 가위 다리 길이(핀~끝)
 RAMP_L = (D - RUN_L) / 2
+# 유압 실린더: 아래 핀은 바닥틀 남쪽 가로대 위(고정), 위 핀은 위 다리의 보강대 바로 북쪽 아래. 내린 자리에서는 거의 눕고(두 고정 핀 사이로 지난다) 올리면 일어선다
+CYL_Y, CYL_Z = PIN_Y - 0.20, 0.17   # 아래 핀
+CYL_B, CYL_Q = 0.57, 0.045          # 위 핀: 위 다리를 따라간 거리, 다리 중심선에서 아래로 내린 거리
+BARREL_L, ROD_L = 0.62, 0.71        # 아래 핀 ~ 통 끝, 위 핀 ~ 막대 끝(핀 사이 0.763~1.030 m)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -123,6 +128,10 @@ for sx in (-1, 1):
     for e in (-1, 1):
         box(base, 'Blue', (0.03, 0.14, 0.16), (cx + e * 0.245, PIN_Y, 0.08), bevel=0.005)
     cyl_x(base, 'Chrome', 0.022, 0.56, (cx, PIN_Y, PIN_Z))
+    # 실린더 아래 핀 받침(남쪽 가로대 위)
+    for e in (-1, 1):
+        box(base, 'BlueDark', (0.014, 0.08, 0.155), (cx + e * 0.050, CYL_Y, 0.1275), bevel=0.003, segs=1)
+    cyl_x(base, 'Chrome', 0.016, 0.13, (cx, CYL_Y, CYL_Z), verts=12)
     # 미끄럼 홈(북쪽) — 다리 끝 바퀴가 구르는 자리
     for e in (-1, 1):
         box(base, 'Cast', (0.04, 1.6, 0.012), (cx + e * 0.14, 0.25, 0.086))
@@ -184,9 +193,6 @@ def build_arm_base(name):
     o = []
     arm_plates(o, [-0.21, 0.21], 'Blue')
     cyl_x(o, 'Chrome', 0.026, 0.50, (0, ARM / 2, 0))  # 가운데 교차 핀
-    # 유압 실린더(다리 가로관 사이, 다리와 함께 기운다)
-    cyl_y(o, 'BlueDark', 0.05, 0.95, (0, 0.62, -0.02), verts=20)
-    cyl_y(o, 'Chrome', 0.022, 0.5, (0, 1.32, -0.02), verts=12)
     box(o, 'Steel', (0.44, 0.06, 0.04), (0, 0.14, -0.02))
     return join(o, name + '_mesh')
 
@@ -195,13 +201,37 @@ def build_arm_top(name):
     arm_plates(o, [-0.14, 0.14], 'Blue', down=True)
     box(o, 'Steel', (0.3, 0.05, 0.04), (0, 0.5, 0.0))  # 보강대
     box(o, 'Steel', (0.3, 0.05, 0.04), (0, 1.4, 0.0))
+    for e in (-1, 1):  # 실린더 위 핀 귀(보강대에 붙음)
+        box(o, 'Steel', (0.014, 0.12, 0.085), (e * 0.034, 0.54, -0.0275), bevel=0.003, segs=1)
+    cyl_x(o, 'Chrome', 0.014, 0.094, (0, CYL_B, -CYL_Q), verts=12)
     return join(o, name + '_mesh')
+
+# ---------------- 유압 실린더(+Y로 누운 채 내보낸다) ----------------
+def build_barrel(name):
+    o = []
+    cyl_x(o, 'BlueDark', 0.034, 0.084, (0, 0, 0), verts=16)                    # 아래 눈
+    cyl_y(o, 'BlueDark', 0.038, BARREL_L - 0.02, (0, 0.02 + (BARREL_L - 0.02) / 2, 0), verts=16)
+    cyl_y(o, 'Steel', 0.041, 0.03, (0, BARREL_L - 0.02, 0), verts=16)         # 막대가 드나드는 마개
+    return join(o, name + '_mesh')
+
+def build_rod(name):
+    o = []
+    cyl_x(o, 'Steel', 0.028, 0.046, (0, 0, 0), verts=16)                      # 위 눈
+    cyl_y(o, 'Chrome', 0.02, ROD_L, (0, -ROD_L / 2, 0), verts=14)
+    return join(o, name + '_mesh')
+
+def cyl_pin(top):
+    """발판 높이 → 실린더 위 핀의 (y, z). 앱의 cylinderPose와 같은 식"""
+    phi = math.asin((top - DECK - PIN_Z) / ARM); c, s = math.cos(phi), math.sin(phi)
+    return PIN_Y + CYL_B * c - CYL_Q * s, top - DECK - CYL_B * s - CYL_Q * c
 
 for side, sx in (('L', -1), ('R', 1)):
     cx = sx * RUN_X
     rw = node(f'Runway_{side}', (cx, 0, REST_TOP), root); m = build_runway(f'Runway_{side}'); m.parent = rw; m.location = (0, 0, 0)
     ab = node(f'ArmBase_{side}', (cx, PIN_Y, PIN_Z), root); m = build_arm_base(f'ArmBase_{side}'); m.parent = ab; m.location = (0, 0, 0)
     at = node(f'ArmTop_{side}', (cx, PIN_Y, REST_TOP - DECK), root); m = build_arm_top(f'ArmTop_{side}'); m.parent = at; m.location = (0, 0, 0)
+    cb = node(f'Cylinder_{side}', (cx, CYL_Y, CYL_Z), root); m = build_barrel(f'Cylinder_{side}'); m.parent = cb; m.location = (0, 0, 0)
+    cr = node(f'Rod_{side}', (cx, *cyl_pin(REST_TOP)), root); m = build_rod(f'Rod_{side}'); m.parent = cr; m.location = (0, 0, 0)
 
 def pose(top):
     phi = math.asin(max(0.0, min(0.99, (top - DECK - PIN_Z) / ARM)))
@@ -209,6 +239,8 @@ def pose(top):
         bpy.data.objects[f'Runway_{side}'].location.z = top
         bpy.data.objects[f'ArmBase_{side}'].rotation_euler.x = phi
         a = bpy.data.objects[f'ArmTop_{side}']; a.location.z = top - DECK; a.rotation_euler.x = -phi
+        y, z = cyl_pin(top); r = bpy.data.objects[f'Rod_{side}']; r.location.y, r.location.z = y, z
+        for n in ('Rod', 'Cylinder'): bpy.data.objects[f'{n}_{side}'].rotation_euler.x = math.atan2(z - CYL_Z, y - CYL_Y)
     return phi
 
 # ---------------- 점검 · 내보내기(다리는 수평 0°로 내보내고 앱이 높이에 맞춰 돌린다) ----------------

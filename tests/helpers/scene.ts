@@ -34,3 +34,26 @@ export const lowest = (o: THREE.Object3D): number => worldPoints(o).reduce((a, p
 export function topAt(o: THREE.Object3D, x: number, z: number, from = 3): number | null {
   return new THREE.Raycaster(new THREE.Vector3(x, from, z), new THREE.Vector3(0, -1, 0)).intersectObject(o, true)[0]?.point.y ?? null
 }
+/** 광선을 따라가며 속이 찬 구간 사이의 빈틈(m)을 잰다. 광선 시작점에서 from~to 사이에 걸친 빈틈만. 앞뒤로 아무것도 없는 바깥은 세지 않는다 */
+export function gapsAlong(o: THREE.Object3D, at: [number, number, number], dir: [number, number, number], from = 0, to = Infinity): number[] {
+  const d = new THREE.Vector3(...dir), out: number[] = []
+  let depth = 0, left: number | null = null
+  for (const h of new THREE.Raycaster(new THREE.Vector3(...at), d).intersectObject(o, true)) {
+    const entering = h.face!.normal.clone().transformDirection(h.object.matrixWorld).dot(d) < 0
+    if (entering) { if (depth === 0 && left !== null && h.distance > from && left < to) out.push(h.distance - left); depth++ } else { depth = Math.max(0, depth - 1); if (depth === 0) left = h.distance }
+  }
+  return out
+}
+/** 이어지지 않은 덩어리마다의 상자(물체 좌표가 아니라 세계 좌표) */
+export function islandBoxes(o: THREE.Object3D): THREE.Box3[] {
+  o.updateWorldMatrix(true, true)
+  const out: THREE.Box3[] = []
+  o.traverse((x) => { const m = x as THREE.Mesh; if (!m.isMesh) return
+    const pos = m.geometry.attributes.position!, ix = m.geometry.index!, ids = new Map<string, number>(), P: THREE.Vector3[] = [], up: number[] = []
+    const find = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]!]!; return i }
+    const id = Array.from({ length: pos.count }, (_, i) => { const p = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld), k = p.toArray().map((v) => Math.round(v * 5000)).join(); let n = ids.get(k); if (n === undefined) { n = P.length; ids.set(k, n); P.push(p); up.push(n) } return n })
+    for (let i = 0; i < ix.count; i += 3) { const a = id[ix.getX(i)]!; up[find(a)] = find(id[ix.getX(i + 1)]!); up[find(a)] = find(id[ix.getX(i + 2)]!) }
+    const boxes = new Map<number, THREE.Box3>()
+    P.forEach((p, i) => { const r = find(i); if (!boxes.has(r)) boxes.set(r, new THREE.Box3()); boxes.get(r)!.expandByPoint(p) }); out.push(...boxes.values()) })
+  return out
+}

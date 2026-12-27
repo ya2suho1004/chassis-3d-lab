@@ -166,7 +166,7 @@ for k in range(3):
     px = cx - 0.16 + k * 0.16
     box('Steel', (0.11, 0.18, 0.025), (px, CAB_Y0 - 0.09, 0.075), rot=(math.radians(-8), 0, 0), bev=0.006)
     for r in range(3):
-        box('Black', (0.10, 0.012, 0.006), (px, CAB_Y0 - 0.04 - r * 0.05, 0.092 - r * 0.007))
+        box('Black', (0.10, 0.012, 0.006), (px, CAB_Y0 - 0.04 - r * 0.05, 0.075 + 0.0145 - (0.05 - r * 0.05) * math.tan(math.radians(8))), rot=(math.radians(-8), 0, 0))
     box('Hex', (0.05, 0.05, 0.05), (px, CAB_Y0 - 0.005, 0.07))
 # ---------------- 뒤 기둥 · 가로 팔 · 탈착 헤드 ----------------
 COL_X, COL_Y = TT_X, CAB_Y1 + 0.08
@@ -192,7 +192,7 @@ cyl('Beige', 0.032, 0.01, (CAB_X1 + 0.104, CAB_Y1 - 0.08, CAB_H + 0.06), rot=(0,
 # ---------------- 비드 브레이커(오른쪽) ----------------
 box('Rubber', (0.03, 0.40, 0.30), (CAB_X1 + 0.015, cy - 0.06, 0.40), bev=0.01)                       # 몸체 옆 고무 받침
 PIV = (CAB_X1 + 0.06, CAB_Y1 - 0.06, 0.62)
-cyl('Steel', 0.04, 0.10, PIV, rot=(0, math.pi / 2, 0), verts=16)
+cyl('Steel', 0.04, 0.13, (CAB_X1 + 0.045, PIV[1], PIV[2]), rot=(0, math.pi / 2, 0), verts=16)
 BLADE = (CAB_X1 + 0.20, cy - 0.10, 0.38)       # 날은 몸체 옆 고무 받침을 마주 본다
 mid = Vector((CAB_X1 + 0.17, 0.5 * (PIV[1] + BLADE[1]), 0.58))
 for a_, b_ in ((Vector(PIV), mid), (mid, Vector(BLADE))):
@@ -206,10 +206,11 @@ box('Black', (0.03, 0.22, 0.16), (BLADE[0] - 0.02, BLADE[1], BLADE[2] - 0.04), b
 box('Steel', (0.12, 0.05, 0.05), (BLADE[0] + 0.02, BLADE[1] + 0.05, BLADE[2] + 0.06), bev=0.008)     # 손잡이 뭉치
 cyl('Black', 0.022, 0.16, (BLADE[0] + 0.09, BLADE[1] + 0.05, BLADE[2] + 0.06), rot=(0, math.pi / 2, 0), verts=12)
 # 비드 브레이커 공기 실린더(몸체 옆 → 팔 가운데를 미는 막대)
-cyl('Grey', 0.045, 0.10, (CAB_X1 + 0.05, mid.y, 0.50), rot=(0, math.pi / 2, 0), verts=16, bev=0.004)
-cyl('Chrome', 0.014, 0.10, (CAB_X1 + 0.13, mid.y, 0.50), rot=(0, math.pi / 2, 0), verts=10)
+cyl('Grey', 0.045, 0.10, (CAB_X1 + 0.05, mid.y, mid.z), rot=(0, math.pi / 2, 0), verts=16, bev=0.004)
+cyl('Chrome', 0.014, 0.10, (CAB_X1 + 0.13, mid.y, mid.z), rot=(0, math.pi / 2, 0), verts=10)
 # ---------------- 회전판 + 바퀴(돌리기 연출용 노드) ----------------
 TT_Z = CAB_H + 0.02
+cyl('Steel', 0.09, 0.03, (TT_X, TT_Y, CAB_H + 0.01), verts=32)                                        # 회전판 축(윗판과 회전판 사이)
 cyl('Grey', TT_R, 0.04, (TT_X, TT_Y, TT_Z + 0.02), verts=48, bev=0.006, into=wheel_parts)
 cyl('Steel', 0.07, 0.03, (TT_X, TT_Y, TT_Z + 0.055), verts=24, into=wheel_parts)
 for k in range(4):

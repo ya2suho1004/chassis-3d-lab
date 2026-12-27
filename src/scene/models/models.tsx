@@ -274,7 +274,7 @@ export function Desk({ w, d, h, m }: { w: number; d: number; h: number; m: Mats 
         </group>
       ))}
       <mesh position={[0.02, h + 0.002, 0.02]}><boxGeometry args={[w * 0.4, 0.002, d * 0.5]} /><meshStandardMaterial color="#fafafa" /></mesh>
-      <group position={[0, 0, d / 2 + 0.35]}>
+      <group>
         <mesh material={m.stoolGreen} position={[0, 0.42, 0]} castShadow><boxGeometry args={[0.32, 0.04, 0.32]} /></mesh>
         {([[-1, -1], [-1, 1], [1, -1], [1, 1]] as const).map(([a, b]) => <mesh key={`${a}${b}`} material={m.stoolGreen} position={[a * 0.13, 0.2, b * 0.13]}><boxGeometry args={[0.04, 0.4, 0.04]} /></mesh>)}
       </group>
