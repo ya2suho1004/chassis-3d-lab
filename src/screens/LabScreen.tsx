@@ -30,7 +30,7 @@ import { DONE_LINE, NOD_LINE } from '../app/requests'
 import { actionForStep, actionTarget, newCue } from '../scene/avatarActions'
 import { brakeRigState } from '../scene/brakeRig'
 import { turningRigState } from '../scene/turningRig'
-import { loadSceneLayout, nearEquipment, vehiclePlacement, type LabelMode, type Pt, type SceneLayout } from '../scene/layoutModel'
+import { layoutForEntry, loadSceneLayout, nearEquipment, NEAR_RADIUS, type LabelMode, type Pt } from '../scene/layoutModel'
 import { TaskScreen, type TaskContext } from './TaskScreen'
 import { FeedbackBox } from './FeedbackBox'
 import { saveBadge, type SaveState, type TakenOver } from '../app/saveRecovery'
@@ -59,14 +59,8 @@ import type { DifficultyMode } from '../domain/taskEngine'
 import { chatStepIdFor } from '../app/stepDisplayOrder'
 import { codeLabel } from '../app/session'
 
-const NEAR_RADIUS = 1.3
 const NPC_RADIUS = 2.0
 const baseLayout = loadSceneLayout(rawLayout)
-/** 세션의 차량 진입 방향에 맞춰 시험 차량 자리만 바꾼 배치(U6). 미설정이면 북쪽 가정 + 라벨 표시. */
-function layoutFor(dir: 'north' | 'south' | null): SceneLayout {
-  const v = vehiclePlacement(baseLayout, dir)
-  return { ...baseLayout, equipment: baseLayout.equipment.map((e) => (e.id === 'brake-vehicle-01' ? { ...e, x: v.x, z: v.z, rotation: v.rotation, label: v.assumed ? `${e.label} · 진입 방향 미설정(북쪽 가정)` : e.label } : e)) }
-}
 const BASIS_LABEL: Record<string, string> = { measured: '실측', 'measured-partial': '부분 실측', sketch: '스케치 비례', assumption: '가정', teacher: '교사 답' }
 
 /** 끄덕임 화면을 보여 주는 시간(카메라 이동 + 끄덕임 + 여유). 누르면 바로 넘어간다 */
@@ -112,7 +106,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
   /** 다른 창이 이 수행을 이어받았거나 이미 끝냄 — 과제 패널이 저장하다 알게 된다(나-4) */
   onTakenOver?: (why: TakenOver) => void
 }) {
-  const layout = useMemo(() => layoutFor(session.vehicleEntryDirection), [session.vehicleEntryDirection])
+  const layout = useMemo(() => layoutForEntry(baseLayout, session.vehicleEntryDirection), [session.vehicleEntryDirection])
   const [pos, setPos] = useState<Pt>(layout.studentStart)
   const [moving, setMoving] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)

@@ -53,7 +53,7 @@ describe.each(DIRS)('시험 차량 자세(%s)', (dir) => {
   })
   it('들어오고 나가는 동안 바퀴가 롤러·판·바닥을 뚫지 않고 한 번에 뛰어오르지 않는다', () => {
     let prev: number | null = null
-    for (let away = 0; away <= OUTSIDE_DISTANCE + 1e-9; away += 0.02) {
+    for (let away = 0; away <= OUTSIDE_DISTANCE[dir] + 1e-9; away += 0.02) {
       const p = pose(dir, away, BRAKE_RIG.liftRise), c = centre(p.wheel('Wheel_RL'))
       for (const s of ['N', 'S']) { const r = centre(tester.getObjectByName(`Roller_L${s}`)!); expect(Math.hypot(c.y - r.y, c.z - r.z), `${away.toFixed(2)} m에서 롤러`).toBeGreaterThan(BRAKE_RIG.wheelR + BRAKE_RIG.rollerR - 3 * MM) }
       const h = c.y - BRAKE_RIG.wheelR
@@ -62,11 +62,11 @@ describe.each(DIRS)('시험 차량 자세(%s)', (dir) => {
       prev = h
       if (away > 1) expect(h, `${away.toFixed(2)} m에서 떠 있음`).toBeLessThan(2 * MM)
     }
-    const gone = pose(dir, OUTSIDE_DISTANCE, BRAKE_RIG.liftRise)
+    const gone = pose(dir, OUTSIDE_DISTANCE[dir], BRAKE_RIG.liftRise)
     expect(Math.abs(lowest(gone.wheel('Wheel_RL'))) / MM).toBeLessThan(5)
   })
   it('밖에서 기다리는 자리가 옆의 캠버·캐스터 차량과 겹치지 않는다(10 cm 넘게 떨어짐)', () => {
-    pose(dir, OUTSIDE_DISTANCE, BRAKE_RIG.liftRise)
+    pose(dir, OUTSIDE_DISTANCE[dir], BRAKE_RIG.liftRise)
     const e = layout.equipment.find((q) => q.id === 'camber-caster-vehicle-01')!
     pride.position.set(e.x, 0, e.z); pride.rotation.y = Math.PI / 2
     const a = new THREE.Box3().setFromPoints(worldPoints(car)), b = new THREE.Box3().setFromPoints(worldPoints(pride))

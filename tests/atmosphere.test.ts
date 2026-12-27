@@ -41,7 +41,7 @@ describe('실습장 둘레', () => {
     expect(CEILING_H).toBeGreaterThan(3.2)
   })
   it('둘레 꾸밈은 걸어 들어갈 수 없다(이동 격자 밖)', () => {
-    const grid = buildNavGrid(layout, 0.5)
+    const grid = buildNavGrid(layout)
     expect(grid.isBlocked(b.xMin + 2, 5)).toBe(true)
     expect(grid.isBlocked(5, b.zMax - 2)).toBe(true)
   })

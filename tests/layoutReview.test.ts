@@ -17,7 +17,7 @@ describe('3D 배치 눈검토', () => {
   })
 
   test('모든 항목의 보기 자리는 시작점에서 걸어갈 수 있다', () => {
-    const grid = buildNavGrid(layout, 0.5)
+    const grid = buildNavGrid(layout)
     for (const i of items) expect(findPath(grid, layout.studentStart, i.viewPoint), i.itemId).not.toBeNull()
   })
 

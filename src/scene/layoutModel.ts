@@ -2,6 +2,8 @@
 // 원칙: 이 배치는 '개발용 임시'다. 실측(measured)·부분 실측·스케치 비례·가정·교사 답을 항목마다 basis로 구분하고,
 // layoutConfirmed=false·metricScaleKnown=false를 그대로 전달한다. 실제 학교 재현 완료라고 표현하지 않는다.
 
+import { OUTSIDE_DISTANCE, type VehiclePose } from './brakeRig'
+
 export type Basis = 'measured' | 'measured-partial' | 'sketch' | 'assumption' | 'teacher'
 export interface Pt { x: number; z: number }
 export interface Rect { xMin: number; xMax: number; zMin: number; zMax: number }
@@ -21,6 +23,8 @@ export interface SceneEquipment {
   photos: number[]
   interactive: boolean
   accessPoint: Pt | null
+  /** 이 장비만 근접 반경을 더 좁힌다(m). 없으면 NEAR_RADIUS */
+  accessRadius?: number
   info: string
 }
 export interface ScenePillar { id: string; x: number; z: number; size: number; basis: Basis }
@@ -100,8 +104,11 @@ export function pillarRect(p: ScenePillar): Rect {
   return { xMin: p.x - p.size / 2, xMax: p.x + p.size / 2, zMin: p.z - p.size / 2, zMax: p.z + p.size / 2 }
 }
 
-/** 접근점이 있으면 접근점, 없으면 발자국 가장자리까지의 거리로 근접을 판정 */
-export function nearEquipment(pos: Pt, e: SceneEquipment, radius: number): boolean {
+/** 장비를 조작할 수 있는 거리(m) */
+export const NEAR_RADIUS = 1.3
+/** 접근점이 있으면 접근점, 없으면 발자국 가장자리까지의 거리로 근접을 판정. 장비에 accessRadius가 있으면 그만큼으로 좁힌다 */
+export function nearEquipment(pos: Pt, e: SceneEquipment, within: number): boolean {
+  const radius = Math.min(within, e.accessRadius ?? Infinity)
   if (e.accessPoint) return Math.hypot(pos.x - e.accessPoint.x, pos.z - e.accessPoint.z) <= radius
   const f = footprintOf(e)
   const dx = Math.max(f.xMin - pos.x, 0, pos.x - f.xMax)
@@ -118,6 +125,44 @@ export function vehiclePlacement(layout: SceneLayout, dir: 'north' | 'south' | n
   const rearAxleOffset = half - 0.6 // 뒤축이 차체 뒤끝에서 약 0.6 m 앞(제원 추정)
   const z = dir === 'south' ? tester.z + rearAxleOffset : tester.z - rearAxleOffset
   return { x: tester.x, z, rotation: dir === 'south' ? 180 : 0, assumed: dir === null }
+}
+
+/**
+ * 남쪽 진입에서 시험기·조작부를 조작하는 자리: 조작부에서 남쪽으로 1 m, 동쪽 벽 옆(지금 배치로 17.8, 10.25).
+ * 남쪽에서 들어온 차가 시험기 남쪽의 원래 설 자리를 덮어서 옮긴다. 반경은 차가 지나가도 거울(차 가운데에서 0.92 m)이 학생(반 폭 0.31 m)과 닿지 않는 만큼만 둔다.
+ */
+export const SOUTH_STAND = { dx: 0.1, dz: 1.0, radius: 0.4 } as const
+
+/** 세션의 차량 진입 방향에 맞춘 배치(U6): 시험 차량 자리, 남쪽이면 시험기·조작부의 설 자리도. 미설정이면 북쪽 가정 + 이름표에 표시. 배치 자료는 바꾸지 않는다 */
+export function layoutForEntry(base: SceneLayout, dir: 'north' | 'south' | null): SceneLayout {
+  const v = vehiclePlacement(base, dir)
+  const panel = base.equipment.find((e) => e.id === 'brake-control-panel-01')
+  const stand = dir === 'south' && panel ? { accessPoint: { x: panel.x + SOUTH_STAND.dx, z: panel.z + SOUTH_STAND.dz }, accessRadius: SOUTH_STAND.radius } : null
+  return {
+    ...base,
+    equipment: base.equipment.map((e) => {
+      if (e.id === 'brake-vehicle-01') return { ...e, x: v.x, z: v.z, rotation: v.rotation, label: v.assumed ? `${e.label} · 진입 방향 미설정(북쪽 가정)` : e.label }
+      return stand && (e.id === 'brake-tester-01' || e.id === 'brake-control-panel-01') ? { ...e, ...stand } : e
+    }),
+  }
+}
+
+/** 시험 차량이 롤러 밖에서 기다릴 때 롤러 자리에서 옮겨 가는 거리(차 앞쪽, m). 앞 = 돌리기 전 -z */
+export function outsideShift(vehicle: { rotation: number }): Pt {
+  const theta = (vehicle.rotation * Math.PI) / 180, d = Math.cos(theta) < 0 ? OUTSIDE_DISTANCE.south : OUTSIDE_DISTANCE.north
+  return { x: -Math.sin(theta) * d, z: -Math.cos(theta) * d }
+}
+
+/** 시험 차량을 지금 있는 자리(대기 중이면 대기 자리, 아니면 롤러 자리)에 둔 배치 — 길찾기가 차를 뚫지 않게 한다. layout의 차는 롤러 자리에 있어야 한다 */
+export function withVehicleAt(layout: SceneLayout, pose: VehiclePose): SceneLayout {
+  if (pose !== 'outside') return layout
+  return { ...layout, equipment: layout.equipment.map((e) => { if (e.id !== 'brake-vehicle-01') return e; const s = outsideShift(e); return { ...e, x: e.x + s.x, z: e.z + s.z } }) }
+}
+
+/** 조작부가 바라보는 방향(rotation.y, 앞 = 지역 -z): 시험기 쪽. 시험기가 없으면 0 */
+export function facingTester(layout: SceneLayout, e: Pt): number {
+  const tester = layout.equipment.find((q) => q.id === 'brake-tester-01')
+  return tester ? Math.atan2(-(tester.x - e.x), -(tester.z - e.z)) : 0
 }
 
 export type LabelMode = 'all' | 'focus' | 'near'

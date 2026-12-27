@@ -51,6 +51,15 @@ export function orbitPlacement(mode: Exclude<ViewMode, 'first'>, pos: Pt, fx: nu
   }
 }
 
+/**
+ * 계기 화면 가까이 보기: 조작부 앞면(바라보는 쪽 facing) 0.85 m에서 계기 높이를 비춘다.
+ * near: 남쪽으로 들어온 차의 옆면(거울 포함)이 카메라 바로 곁이라, 이 거리 안의 것은 그리지 않는다. 화면까지는 0.5 m 넘게 떨어져 있어 잘리지 않는다
+ */
+export function panelView(panel: Pt, facing: number): { position: [number, number, number]; target: [number, number, number]; fov: number; near: number } {
+  const fx = -Math.sin(facing), fz = -Math.cos(facing)
+  return { position: [panel.x + fx * 0.85, 1.28, panel.z + fz * 0.85], target: [panel.x + fx * 0.3, 1.2, panel.z + fz * 0.3], fov: 45, near: 0.3 }
+}
+
 export const NPC_AIM = '__npc'
 
 /**
