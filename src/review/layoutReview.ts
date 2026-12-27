@@ -90,7 +90,7 @@ function snapToReachable(grid: NavGrid, reach: Uint8Array, p: Pt): Pt {
 }
 
 export function buildReviewItems(layout: SceneLayout): ReviewItem[] {
-  const grid = buildNavGrid(layout, 0.5)
+  const grid = buildNavGrid(layout)
   const reach = reachableCells(grid, layout.studentStart)
   return buildRawItems(layout).map((i) => {
     const { c, r } = grid.toCell(i.viewPoint)

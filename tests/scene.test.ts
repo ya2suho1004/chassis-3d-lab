@@ -49,7 +49,7 @@ describe('임시 배치 데이터', () => {
 })
 
 describe('격자 길찾기', () => {
-  const grid = buildNavGrid(layout, 0.5)
+  const grid = buildNavGrid(layout)
 
   test('격자는 장비·기둥·벽 밖을 막고 시작점과 시험기 접근점은 비어 있다', () => {
     expect(grid.isBlocked(layout.studentStart.x, layout.studentStart.z)).toBe(false)

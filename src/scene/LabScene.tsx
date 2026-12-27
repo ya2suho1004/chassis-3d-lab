@@ -5,10 +5,10 @@ import { Html, OrbitControls, useProgress } from '@react-three/drei'
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
-import { distanceToFootprint, footprintOf, labelState, type LabelMode, type Pt, type SceneEquipment, type SceneLayout } from './layoutModel'
-import { advanceAlongPath, buildNavGrid, findPath, smoothPath } from './pathfind'
+import { distanceToFootprint, facingTester, footprintOf, labelState, outsideShift, withVehicleAt, type LabelMode, type Pt, type SceneEquipment, type SceneLayout } from './layoutModel'
+import { advanceAlongPath, buildNavGrid, findPath, smoothPath, stickStep } from './pathfind'
 import { STICK_DEADZONE, approachSpeed, nextWalking, pathArrived, pathRemaining, pathSpeed, stickTargetSpeed, walkPlayback } from './locomotion'
-import { BRAKE_RIG, OUTSIDE_DISTANCE, brakeBody, carStance, rollerDrive, wheelRoll, type BrakeRigState } from './brakeRig'
+import { BRAKE_RIG, brakeBody, carStance, rollerDrive, wheelRoll, type BrakeRigState } from './brakeRig'
 import { AbsPanel, BrakeTesterBase, CarBody, CheckerSurround, Desk, FootprintFrame, Machine, Person, Roller, StaticCar, Stand, ToeGauge, WallSign, Wheel, Workbench, useMaterials, type Mats } from './models/models'
 import { TestCarModel, fitsTestCar } from './models/TestCarModel'
 import { BrakeTesterModel, fitsBrakeTester } from './models/BrakeTesterModel'
@@ -32,7 +32,7 @@ import type { TapPulse } from './feel/tapPulse'
 import { GoalBeacon } from './feel/GoalBeacon'
 import { goalSpotOf } from './feel/goalSpot'
 import type { ArrowTrack } from './feel/edgeArrow'
-import { AIM_RANGE, EYE_HEIGHT, FIRST_FOV, FIRST_LABEL_RADIUS, ORBIT_PRESET, aimedTarget, firstPersonLabel, lookStep, orbitPlacement, yawFromForward, type ViewMode } from './viewMode'
+import { AIM_RANGE, EYE_HEIGHT, FIRST_FOV, FIRST_LABEL_RADIUS, ORBIT_PRESET, aimedTarget, firstPersonLabel, lookStep, orbitPlacement, panelView, yawFromForward, type ViewMode } from './viewMode'
 import { CHARACTER_LAYER, CharacterModel, DEFAULT_LOOK, INSTRUCTOR_EYE, INSTRUCTOR_HEIGHT, SAFETY_SHOES, INSTRUCTOR_OUTFIT, STUDENT_OUTFIT, WALK_CYCLE_DISTANCE, headingFor, type CharacterAction, type CharacterLook } from './models/CharacterModel'
 import { bodyScale } from '../app/avatar'
 import { studentNameTagY, studentShown } from './nameTag'
@@ -390,10 +390,11 @@ function LiftRig({ e, m, lowSpec, raised, car }: { e: SceneEquipment; m: Mats; l
 /** 제동력 시험기 연출: 롤러 4개·리프트 판·시험 차량(진입/이탈·들림·뒷바퀴 회전). 단계 판정과 무관한 표시 전용 */
 function BrakeRig({ tester, vehicle, rig, m, selected, testerSelected, vehicleLabel, onTapVehicle, lowSpec }: { tester: SceneEquipment; vehicle: SceneEquipment; rig: BrakeRigState; m: Mats; selected: boolean; testerSelected: boolean; vehicleLabel: LabelKind; onTapVehicle: () => void; lowSpec: boolean }) {
   const theta = (vehicle.rotation * Math.PI) / 180
-  const away = { x: -Math.sin(theta), z: -Math.cos(theta) }
+  // 대기 자리는 길찾기(withVehicleAt)와 같은 값을 쓴다
+  const shift = outsideShift(vehicle), outside = Math.hypot(shift.x, shift.z), away = { x: shift.x / outside, z: shift.z / outside }
   const rearAxle = vehicle.d / 2 - 0.6
   const target = {
-    dist: rig.vehicle === 'outside' ? OUTSIDE_DISTANCE : 0,
+    dist: rig.vehicle === 'outside' ? outside : 0,
     lift: rig.liftUp ? LIFT_RISE : 0,
   }
   const carRef = useRef<THREE.Group>(null)
@@ -571,25 +572,24 @@ function LayerSetup() {
   return null
 }
 
-/** 계기 화면 가까이 보기: 조작부 앞면(바라보는 쪽) 0.8 m에서 계기 높이를 비춘다. 끝나면 원래 자리로 */
+/** 계기 화면 가까이 보기(자리·시야각·near는 viewMode.ts의 panelView). 끝나면 원래 자리로 */
 function PanelCamera({ panel, facing }: { panel: SceneEquipment; facing: number }) {
   const { camera, controls } = useThree() as unknown as { camera: THREE.PerspectiveCamera; controls: OrbitControlsImpl | null }
+  const view = useMemo(() => panelView(panel, facing), [panel, facing])
   const look = useRef(new THREE.Vector3())
   useEffect(() => {
-    const pos = camera.position.clone(), target = controls ? controls.target.clone() : null, fov = camera.fov, quat = camera.quaternion.clone()
+    const pos = camera.position.clone(), target = controls ? controls.target.clone() : null, fov = camera.fov, near = camera.near, quat = camera.quaternion.clone()
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir)
     look.current.copy(camera.position).add(dir)
-    camera.fov = 45; camera.updateProjectionMatrix()
+    camera.fov = view.fov; camera.near = view.near; camera.updateProjectionMatrix()
     return () => {
-      camera.fov = fov; camera.updateProjectionMatrix()
+      camera.fov = fov; camera.near = near; camera.updateProjectionMatrix()
       camera.position.copy(pos); camera.quaternion.copy(quat)
       if (controls && target) { controls.target.copy(target); controls.update() }
     }
-  }, [camera, controls])
+  }, [camera, controls, view])
   useFrame((_, dt) => {
-    const fx = -Math.sin(facing), fz = -Math.cos(facing)
-    const goal = new THREE.Vector3(panel.x + fx * 0.85, 1.28, panel.z + fz * 0.85)
-    const tgt = new THREE.Vector3(panel.x + fx * 0.3, 1.2, panel.z + fz * 0.3)
+    const goal = new THREE.Vector3(...view.position), tgt = new THREE.Vector3(...view.target)
     const k = prefersReducedMotion ? 1 : 1 - Math.exp(-5 * Math.min(dt, 0.1))
     camera.position.lerp(goal, k)
     look.current.lerp(tgt, k)
@@ -712,8 +712,11 @@ function AimProbe({ layout, onAim }: { layout: SceneLayout; onAim: (id: string |
   return null
 }
 
-function Walker({ layout, start, onMove, requestRef, lowSpec, joystickRef, frozen, holdStill = false, posRef, view, onStep, cue, ppe, look, name }: { layout: SceneLayout; start: Pt; onMove: (p: Pt, moving: boolean) => void; requestRef: React.MutableRefObject<Pt | null>; lowSpec: boolean; joystickRef?: React.MutableRefObject<MoveInput>; frozen: boolean; holdStill?: boolean; posRef: React.MutableRefObject<Pt>; view: ViewMode; onStep?: () => void; cue: AvatarCue | null; ppe: boolean; look: CharacterLook; name?: string }) {
-  const grid = useMemo(() => buildNavGrid(layout, 0.5), [layout])
+function Walker({ layout, vehiclePose, start, onMove, requestRef, lowSpec, joystickRef, frozen, holdStill = false, posRef, view, onStep, cue, ppe, look, name }: { layout: SceneLayout; vehiclePose: BrakeRigState['vehicle']; start: Pt; onMove: (p: Pt, moving: boolean) => void; requestRef: React.MutableRefObject<Pt | null>; lowSpec: boolean; joystickRef?: React.MutableRefObject<MoveInput>; frozen: boolean; holdStill?: boolean; posRef: React.MutableRefObject<Pt>; view: ViewMode; onStep?: () => void; cue: AvatarCue | null; ppe: boolean; look: CharacterLook; name?: string }) {
+  // 시험 차가 지금 있는 자리(대기 또는 롤러)를 막는다. 들려 있든 내려와 있든 자리는 같다
+  const outside = vehiclePose === 'outside'
+  const grid = useMemo(() => buildNavGrid(withVehicleAt(layout, outside ? 'outside' : 'onRollers')), [layout, outside])
+  const gridRef = useRef(grid)
   const [pos, setPos] = useState<Pt>(start)
   // 1인칭은 카메라를 FirstPersonLook이 눈높이에 직접 둔다. 궤도 시점만 이동량만큼 카메라를 함께 옮긴다
   const orbitFollow = view !== 'first'
@@ -767,6 +770,11 @@ function Walker({ layout, start, onMove, requestRef, lowSpec, joystickRef, froze
       requestRef.current = null
       if (pathRef.current) { pathRef.current = null; onMove(posRef.current, false) }
     }
+    // 걷는 중에 차가 자리를 옮기면 가던 곳까지 길을 다시 찾는다(옛 길은 차를 뚫을 수 있다)
+    if (gridRef.current !== grid) {
+      gridRef.current = grid
+      if (pathRef.current && !requestRef.current) requestRef.current = pathRef.current[pathRef.current.length - 1]!
+    }
     // 새 목적지 요청 처리: A* 격자 경로에서 곧게 갈 수 있는 중간 점을 빼 꺾임을 줄이고, 서 있는 자리에서 곧게 갈 수 있으면 칸 가운데를 거치지 않는다(누른 자리는 그대로)
     if (requestRef.current) {
       const target = requestRef.current
@@ -808,14 +816,12 @@ function Walker({ layout, start, onMove, requestRef, lowSpec, joystickRef, froze
       }
     } else {
       // 조이스틱 입력 크기(없으면 0)를 목표 속도로 가속·감속. 손을 떼면(또는 갈 수 없는 자리를 누르면) 마지막 방향으로 감속하며 조금 더 나아가 선다.
-      // 막힌 칸이면 x·z 한쪽만 움직여 벽을 따라 미끄러지고, 둘 다 막히면 그 자리에 선다
+      // 막힌 칸이면 벽을 따라 미끄러지거나 바로 옆 길목으로 몸을 맞추고, 다 막히면 그 자리에 선다. 막힌 칸 안에 서게 됐으면 빈 쪽으로 빠져나올 수 있다(stickStep)
       speed.current = approachSpeed(speed.current, stickTargetSpeed(mag), dt, prefersReducedMotion)
       const step = speed.current * Math.min(dt, 0.1)
       if (step > 0) {
-        const nx = prev.x + dirX.current * step, nz = prev.z + dirZ.current * step
-        if (!grid.isBlocked(nx, nz)) posRef.current = { x: nx, z: nz }
-        else if (!grid.isBlocked(nx, prev.z)) posRef.current = { x: nx, z: prev.z }
-        else if (!grid.isBlocked(prev.x, nz)) posRef.current = { x: prev.x, z: nz }
+        const next = stickStep(grid, prev, dirX.current, dirZ.current, step)
+        if (next) posRef.current = next
         else speed.current = 0
       }
     }
@@ -926,8 +932,7 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
   const shadowBounds = useMemo(() => labBounds(layout), [layout])
   /** 조작부는 시험기를 바라보게 둔다(앞면 = 지역 -z) */
   const facingOf = (e: SceneEquipment): number | null => {
-    if (e.kind !== 'panel' || !tester) return null
-    return Math.atan2(-(tester.x - e.x), -(tester.z - e.z))
+    return e.kind === 'panel' && tester ? facingTester(layout, e) : null
   }
   // 바닥 한 구역. 장면 안쪽에서 정의한 부품으로 두면 LabScene이 다시 그려질 때마다 새 부품으로 여겨져 바닥 메시와 모양을 통째로 다시 만든다(학생이 걷는 동안 초당 네 번쯤). 그래서 그냥 함수로 부른다
   const floorOf = (r: { xMin: number; xMax: number; zMin: number; zMax: number }, key: string) => (
@@ -1012,7 +1017,7 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
       {/* 시작점 표시 */}
       <mesh rotation-x={-Math.PI / 2} position={[layout.studentStart.x, 0.02, layout.studentStart.z]} receiveShadow><ringGeometry args={[0.3, 0.45, 24]} /><meshStandardMaterial color={PALETTE.line} roughness={0.5} /></mesh>
       <TapRing pulse={tapPulse} />
-      <Walker layout={layout} start={start} onMove={onMove} requestRef={requestRef} lowSpec={lowSpec} joystickRef={joystickRef} frozen={camBusy} holdStill={holdStill} posRef={posRef} view={viewMode} onStep={onStep} cue={avatarCue} ppe={ppe} look={studentLook} name={studentName} />
+      <Walker layout={layout} vehiclePose={rig.vehicle} start={start} onMove={onMove} requestRef={requestRef} lowSpec={lowSpec} joystickRef={joystickRef} frozen={camBusy} holdStill={holdStill} posRef={posRef} view={viewMode} onStep={onStep} cue={avatarCue} ppe={ppe} look={studentLook} name={studentName} />
       {npcTalking && <NpcCamera npc={layout.npc} facing={NPC_FACING[layout.npc.facing ?? 'west'] ?? 0} />}
       {panelCloseUp && !npcTalking && panel && <PanelCamera panel={panel} facing={facingOf(panel) ?? 0} />}
       {discOpen && discGauge && <DiscCamera gaugeWorld={discGauge} />}

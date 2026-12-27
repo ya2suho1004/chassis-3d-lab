@@ -189,10 +189,11 @@ describe('지금 서 있는 자리에서 바로 출발', () => {
 
 describe('실제 실습장 배치로 확인', () => {
   const layout = loadSceneLayout(raw)
-  const grid = buildNavGrid(layout, 0.5)
+  const grid = buildNavGrid(layout)
   // 시작점, 장비 접근점, 배치 눈검토의 보기 자리(장비·기둥·경계 34곳), 빈 바닥 칸 몇 곳(누른 자리처럼 칸 가운데가 아닌 좌표)
   const floor: Pt[] = []
-  for (let r = 1; r < grid.rows; r += 5) for (let c = 2; c < grid.cols; c += 7) {
+  // 2.5 m × 3.5 m마다 한 곳(칸 0.1 m로 촘촘해져도 고르는 수는 전과 비슷하다)
+  for (let r = 7; r < grid.rows; r += 25) for (let c = 12; c < grid.cols; c += 35) {
     const q = grid.toWorld(c, r)
     if (!grid.isBlocked(q.x, q.z)) floor.push({ x: q.x + 0.13, z: q.z - 0.21 })
   }

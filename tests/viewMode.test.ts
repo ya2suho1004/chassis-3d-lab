@@ -56,7 +56,7 @@ describe('1인칭 조준점', () => {
     expect(aimedTarget(layout.equipment, layout.npc, { x: layout.npc.x, y: 1.2, z: layout.npc.z }, 2)).toBe(NPC_AIM)
   })
   it('빈 바닥은 아무것도 아님', () => {
-    const grid = buildNavGrid(layout, 0.5)
+    const grid = buildNavGrid(layout)
     const s = layout.studentStart
     expect(grid.isBlocked(s.x, s.z)).toBe(false)
     expect(aimedTarget(layout.equipment, { x: -99, z: -99 }, { x: s.x, y: 0, z: s.z }, 1)).toBeNull()

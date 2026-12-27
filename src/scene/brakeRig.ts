@@ -14,8 +14,11 @@ export interface BrakeRigState {
   braking: boolean
 }
 
-/** 차량이 롤러 밖에서 대기하는 거리(m, 차량 길이 방향). 연출용 가정값 — 3.5이면 북쪽에서 캠버·캐스터 차량 뒤를 뚫는다 */
-export const OUTSIDE_DISTANCE = 2.6
+/**
+ * 차량이 롤러 밖에서 대기하는 거리(m, 차량 길이 방향). 연출용 가정값.
+ * 북쪽 3.5이면 캠버·캐스터 차량을 뚫는다(2.5에서 거울까지 0.14 m 떨어짐). 남쪽 2.6이면 조작부 앞 길이 막힌다(남쪽 3.5 자리에는 다른 장비가 없다).
+ */
+export const OUTSIDE_DISTANCE = { north: 2.5, south: 3.5 } as const
 
 export function brakeRigState(run: Pick<TaskRun, 'completedSteps' | 'offProgress' | 'motorOn'> | null, entryDirection: 'north' | 'south' | null): BrakeRigState {
   // 과제 수령 전 둘러보기: 지금까지처럼 차량이 롤러 위에 있는 모습
