@@ -1,9 +1,10 @@
 // 디스크 런아웃 연습 장면: 바이스에 물린 너클·허브·디스크(disc-fixture.glb) + 옆으로 댄 다이얼 게이지(dial-gauge-h.glb).
 // 게이지 볼 접촉점을 디스크 측정 위치(MeasurePoint, 가장자리 안쪽 10 mm)에 미리 눌림(preload)만큼 맞춰 둔다.
 // 디스크를 돌리면(spin) 측정축이 discTravel 모형대로 오르내리고 바늘이 따라 돈다. 연습 전용 — 과제 판정·기록과 무관, 값은 연습용(실측 아님).
-import { useGLTF } from '@react-three/drei'
+import { Html, useGLTF } from '@react-three/drei'
+import { ModelSlot } from './ModelSlot'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Suspense, useLayoutEffect, useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { discTravel } from './dialGauge'
 import { DialGaugeModel, DIAL_GAUGE_H_URL } from './models/DialGaugeModel'
@@ -92,10 +93,10 @@ export function gaugeFaceInRig(preload: number): THREE.Vector3 {
   return v.applyAxisAngle(new THREE.Vector3(0, 1, 0), RIG_ROTATION)
 }
 
-export function DiscRunoutRig({ position, ctl, disc, bezelDeg }: { position: [number, number, number]; ctl: React.MutableRefObject<DiscControl>; disc: DiscCase; bezelDeg: number }) {
+export function DiscRunoutRig({ position, ctl, disc, bezelDeg, open }: { position: [number, number, number]; ctl: React.MutableRefObject<DiscControl>; disc: DiscCase; bezelDeg: number; open: boolean }) {
   return (
     <group position={position} rotation-y={RIG_ROTATION}>
-      <Suspense fallback={null}><Rig ctl={ctl} disc={disc} bezelDeg={bezelDeg} /></Suspense>
+      <ModelSlot fallback={null} failed={open ? <Html position={[0, 0.3, 0]} center style={{ pointerEvents: 'none' }}><div className="label3d">연습 장비를 아직 받지 못했어요</div></Html> : null}><Rig ctl={ctl} disc={disc} bezelDeg={bezelDeg} /></ModelSlot>
     </group>
   )
 }

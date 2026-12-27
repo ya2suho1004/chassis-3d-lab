@@ -17,6 +17,7 @@ import { IntroScreen } from './screens/IntroScreen'
 import { introPlan, loadIntroPrefs, preloadPlan } from './app/intro'
 import { initialQuality } from './app/quality'
 import { useGLTF } from '@react-three/drei'
+import { startModelRetry } from './scene/modelRetry'
 import { DEFAULT_PROFILE, loadAvatar, nicknameOf, randomNickname, saveAvatar, type AvatarProfile } from './app/avatar'
 import { assetUrl } from './app/assetUrl'
 import { LabSound } from './scene/sound'
@@ -103,6 +104,8 @@ export function App({ classLink }: { classLink?: ClassLinkTaken } = {}) {
     document.addEventListener('visibilitychange', onHide)
     return () => document.removeEventListener('visibilitychange', onHide)
   }, [changeSound])
+  // 받지 못한 모델은 앱을 쓰는 동안 저절로 다시 받는다
+  useEffect(() => startModelRetry(), [])
   // 실습장 3D 모델을 처음부터 미리 받아 둔다(인트로·코드 입력·캐릭터 만들기 동안). 실습장의 useGLTF가 같은 캐시를 쓴다
   // 품질 높음이면 화면 효과 코드도 함께(실습장과 같은 품질 판정 — app/quality.ts). 반사광은 실습장 자체로 만들어 받을 파일이 없다
   useEffect(() => {

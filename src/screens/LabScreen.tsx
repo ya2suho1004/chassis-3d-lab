@@ -34,6 +34,7 @@ import { Icon } from './Icon'
 import { ProgressDots } from './ProgressDots'
 import type { LabSound } from '../scene/sound'
 import { useProgress } from '@react-three/drei'
+import { SceneGuard } from './SceneGuard'
 import { antialiasRequested, initialQuality, shouldAutoLower } from '../app/quality'
 import { DEFAULT_VIEW, NPC_AIM, VIEW_LABEL, VIEW_MODES, type ViewMode } from '../scene/viewMode'
 import { LayoutReviewPanel } from './LayoutReviewPanel'
@@ -143,6 +144,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
   const [tipIdx, setTipIdx] = useState(() => Math.floor(Math.random() * 1000))
   useEffect(() => { if (loadedOnce) return; const t = setInterval(() => setTipIdx((i) => i + 1), 3000); return () => clearInterval(t) }, [loadedOnce])
   useEffect(() => { const t = setTimeout(() => setLoadedOnce(true), 20000); return () => clearTimeout(t) }, [])
+  const sceneFailNote = noRecord ? '새로고침해 주세요.' : '새로고침해 주세요. 하던 과제는 같은 학번을 넣으면 이어서 할 수 있어요.'
   const loadNote = loadBadge({ loadedOnce, active: loadingActive, progress, errorCount: loadErrors.length })
   /** 첫 조작 안내(이 기기에서 한 번만) */
   const [guideOpen, setGuideOpen] = useState(() => { try { return localStorage.getItem('lab.guide.v1') !== 'seen' } catch { return true } })
@@ -437,12 +439,14 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
     return (
       <main className={`game wa ${talking ? 'talking' : ''}`} onClickCapture={(e) => { if (isPressTarget(e.target instanceof Element ? e.target : null)) fire('uiPress') }}>
         <div className="g-canvas">
+          <SceneGuard note={sceneFailNote}>
           <LabScene layout={layout} start={layout.studentStart} selectedId={selectedId} highlightIds={requiredNow ? [requiredNow] : []} lowSpec={lowSpec} antialias={antialias} raisedLiftIds={raisedLifts}
             joystickRef={joystickRef} npcTalking={talking} npcNod={!!nodding} viewMode={viewMode} playerPos={pos} onAim={setAimId}
             glowIds={aimId && aimId !== NPC_AIM ? [...nearIds, aimId] : nearIds} onStep={onStep} tapPulse={tapPulse} goalArrow={goalArrow} arrowTrack={arrowTrack}
             panelReadout={run ? ctx?.panel ?? null : null} panelCloseUp={closeUp && !talking} onFps={onFps}
             avatarCue={avatarCue} ppe={ppe} studentLook={studentLook} discPractice={discPractice} backlashPractice={backlashPractice} turning={turning} turntableCloseUp={talking ? null : ttSide}
             onSelectEquipment={selectEquipment} onNpcTap={() => { tapNpc(); if (!gate.closed) setNpcOpen(true) }} onMove={onMove} moveRequestRef={moveRequestRef} rig={rig} labelMode={labelMode} holdStill={recording || codexOpen} studentName={nickname} />
+          </SceneGuard>
         </div>
         {/* 목적지 방향 화살표(안내 있음): 걷기 조작이 되는 상태에서만 그린다. 자리와 방향은 3D 쪽(GoalBeacon)이 매 화면 정한다 */}
         {requiredNow && !talking && !viewing && !practicing && !recording && !drawerOpen && !chatOpen && <div ref={goalArrow} className="g-goalarrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 4l15 8-15 8 4-8z" fill="currentColor" /></svg></div>}
@@ -672,8 +676,10 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
       <div className={`labgrid ${run || reviewOpen ? 'withtask' : ''} ${reviewOpen ? 'reviewing' : ''} ${displayMode === 'diagram' ? 'diagram' : ''}`}>
         {displayMode === 'threeD' && (
           <section className="canvaswrap">
+            <SceneGuard note={sceneFailNote}>
             <LabScene layout={layout} start={layout.studentStart} selectedId={selectedId} highlightIds={requiredNow ? [requiredNow] : []} lowSpec={lowSpec} antialias={antialias} raisedLiftIds={raisedLifts}
               onSelectEquipment={selectEquipment} onNpcTap={() => { tapNpc(); setNpcOpen(true) }} onMove={onMove} moveRequestRef={moveRequestRef} rig={rig} turning={turning} labelMode={labelMode} tapPulse={tapPulse} studentName={nickname} />
+            </SceneGuard>
             <div className="quicknav">
               <button onClick={() => goTo({ x: layout.npc.x - 1.0, z: layout.npc.z })}>교관에게 가기</button>
               {layout.equipment.filter((e) => e.interactive && e.accessPoint).map((e) => (
