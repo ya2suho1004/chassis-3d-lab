@@ -9,9 +9,10 @@ import type { DeliveryEnvelope } from './records/types'
 import { StartScreen } from './screens/StartScreen'
 import { ResultScreen } from './screens/ResultScreen'
 import { ResumeScreen } from './screens/ResumeScreen'
+import { TakenScreen } from './screens/TakenScreen'
 import { LabScreen } from './screens/LabScreen'
 import { codeLabel, listTasks } from './app/session'
-import { retryFreeze } from './app/saveRecovery'
+import { retryFreeze, takenOverBy, type TakenOver } from './app/saveRecovery'
 import { AvatarScreen } from './screens/AvatarScreen'
 import { IntroScreen } from './screens/IntroScreen'
 import { introPlan, loadIntroPrefs, preloadPlan } from './app/intro'
@@ -39,7 +40,10 @@ type Screen =
   | { name: 'loading' }
   | { name: 'storageError'; message: string }
   // 시작 화면에서 학번(코드)이 맞은 초안만 온다(D4, 3자 검토 2026-12-26 가-6). startFresh: '새 수행 시작'은 초안을 지우지 않고 그 자리에서 새로 시작한다
-  | { name: 'resume'; draft: Draft; startFresh: () => Promise<void> }
+  // notice: 이어서 하기를 눌렀지만 이어받지 못한 까닭(나-4)
+  | { name: 'resume'; draft: Draft; startFresh: () => Promise<void>; notice?: string }
+  // 같은 수행을 다른 창이 이어받았거나 이미 끝내서 이 창을 멈춤(나-4, 결정 D61)
+  | { name: 'taken'; why: TakenOver }
   | { name: 'start' }
   // noRecord: 비기록 모드(설계 2026-11-02) — runRepo는 메모리 저장소이고 AI 교관·기록 표시를 끈다
   // avatar: 캐릭터 만들기(설계 2026-11-03) — 그 코드의 캐릭터가 이 기기에 없을 때만(비기록은 매번)
@@ -149,12 +153,20 @@ export function App({ classLink }: { classLink?: ClassLinkTaken } = {}) {
         draft={screen.draft}
         todayLine={resumeTodayLine({ sessionCode: screen.draft.session.sessionCode, caseId: caseKey(screen.draft.snapshot.task), usagePhase: screen.draft.session.usagePhase, difficultyMode: screen.draft.snapshot.difficultyMode }, screenPreset(classLink, loadDevicePreset), TASKS)}
         linkFailed={classLink?.kind === 'bad'}
-        onResume={() => {
-          repo?.setCurrentRecordId(screen.draft.recordId)
-          const run = rehydrateRun(screen.draft.snapshot)
+        notice={screen.notice}
+        onResume={async () => {
+          // 이 창이 이어받는다. 이 화면을 띄운 뒤 다른 창에서 더 했을 수 있어, 화면의 초안이 아니라 저장된 가장 새 초안으로 시작한다(나-4)
+          const got = await repo!.claimDraft(screen.draft.recordId)
+          if (got.status !== 'claimed') {
+            const notice = got.status === 'gone' ? '이 수행은 다른 창에서 이미 끝냈어요. 다시 하려면 ‘새 수행 시작’을 누르세요.' : `이 기기에 저장하지 못해 이어서 할 수 없어요 (${got.errorCode}). 새로고침한 뒤 다시 해 보고, 계속 안 되면 선생님께 알려 주세요.`
+            return setScreen({ ...screen, notice })
+          }
+          const draft = got.draft
+          repo!.setCurrentRecordId(draft.recordId)
+          const run = rehydrateRun(draft.snapshot)
           const task = listTasks().find((t) => t.measurement.caseId === run.task.measurement.caseId) ?? run.task
-          const code = screen.draft.session.anonymousStudentCode
-          setScreen({ name: 'lab', session: screen.draft.session, task, mode: run.difficultyMode, run, noRecord: false, runRepo: repo!, profile: loadAvatar(code) ?? DEFAULT_PROFILE, after: null })
+          const code = draft.session.anonymousStudentCode
+          setScreen({ name: 'lab', session: draft.session, task, mode: run.difficultyMode, run, noRecord: false, runRepo: repo!, profile: loadAvatar(code) ?? DEFAULT_PROFILE, after: null })
         }}
         onStartFresh={async () => {
           // 초안은 그대로 둔다. 시작하지 못하면 시작 화면으로 돌아가 다시 고르게 한다
@@ -175,6 +187,8 @@ export function App({ classLink }: { classLink?: ClassLinkTaken } = {}) {
       : { name: 'avatar', session, task, mode, noRecord, runRepo, initial: { ...DEFAULT_PROFILE, ...randomNickname() } })
     return null
   }} />
+
+  if (screen.name === 'taken') return <TakenScreen why={screen.why} onStart={() => setScreen({ name: 'start' })} />
 
   if (screen.name === 'avatar') {
     const { session, task, mode, noRecord, runRepo } = screen
@@ -205,6 +219,7 @@ export function App({ classLink }: { classLink?: ClassLinkTaken } = {}) {
           setScreen({ ...screen, run })
           return null
         }}
+        onTakenOver={(why) => setScreen({ name: 'taken', why })}
         onRunChange={(run) => setScreen((s) => (s.name === 'lab' ? { ...s, run } : s))}
         onFinish={(run, completionStatus, envelope, saveError, frozenPayload = null) => {
           setScreen({ name: 'result', session, task, mode, runRepo, run, completionStatus, envelope, saveError, noRecord, profile, frozenPayload, sending: !noRecord && !!envelope && autoSendOn && isClassSession(session.sessionCode) })
@@ -221,7 +236,11 @@ export function App({ classLink }: { classLink?: ClassLinkTaken } = {}) {
       onRetrySave={!screen.noRecord && screen.saveError && screen.frozenPayload ? async () => {
         // D4: 처음 만든 원본 그대로 다시 확정 저장(수행 번호·완료 시각 유지)
         const r = await retryFreeze(repo!, screen.frozenPayload!)
-        if (!r.ok) return r.errorCode
+        if (!r.ok) {
+          const why = takenOverBy(r.errorCode)
+          if (why) setScreen({ name: 'taken', why })
+          return r.errorCode
+        }
         setScreen((s) => (s.name === 'result' ? { ...s, envelope: r.envelope, saveError: null, frozenPayload: r.payload, sending: autoSendOn && isClassSession(s.session.sessionCode) } : s))
         // 다시 저장해 확정되면 보낸다(수업용 세션 기록만 간다)
         void sendNow()

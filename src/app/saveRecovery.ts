@@ -1,23 +1,38 @@
 // 저장 실패 뒤 같은 수행 복구(D4, 2026-11-08 Codex 회의) — 순수 로직. 이 기기 저장소만 쓰고 네트워크는 없다.
 import type { RecordPayload } from '../domain/record'
-import type { Draft, Repository } from '../records/repository'
+import type { Draft, Repository, SaveResult } from '../records/repository'
 import type { DeliveryEnvelope } from '../records/types'
 import { entryKindFor, type EntryKind } from './session'
 
 export type SaveState = 'saved' | 'saving' | 'failed'
 
 /**
- * 저장을 시작하고 결과를 상태로 알린다. 가장 최근 저장의 결과만 반영한다.
+ * 저장을 시작하고 결과를 상태로 알린다. 가장 최근 저장의 결과만 반영한다. 그 저장 하나의 결과는 부른 쪽에 돌려준다(예외도 실패로).
  * 화면 효과의 정리 함수로 취소하면 안 된다. 게임 화면은 패널의 변경을 부모가 곧바로 되돌려 주므로, 저장이 끝나기 전에 취소돼 '저장 중'에 멈춘다.
  */
 export function createSaveTracker(onStatus: (s: SaveState) => void, stopped: () => boolean) {
   let latest = 0
-  return (save: () => Promise<{ status: string }>) => {
+  return (save: () => Promise<SaveResult>): Promise<SaveResult> => {
     const mine = ++latest
     onStatus('saving')
     const report = (s: SaveState) => { if (mine === latest && !stopped()) onStatus(s) }
-    void save().then((r) => report(r.status === 'saved' ? 'saved' : 'failed'), () => report('failed'))
+    return save().then((r) => { report(r.status); return r }, () => { report('failed'); return { status: 'failed' } })
   }
+}
+
+/** 답을 저장하고 기다리는 시간. 넘으면 저장하지 못한 것으로 보고 다시 누르게 한다(브라우저 저장소가 답하지 않을 때 입력이 멈춰 있지 않게) */
+export const SAVE_WAIT_MS = 5000
+export function withinSaveWait(save: Promise<SaveResult>): Promise<SaveResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<SaveResult>((resolve) => { timer = setTimeout(() => resolve({ status: 'failed', errorCode: 'SAVE_TIMEOUT' }), SAVE_WAIT_MS) })
+  return Promise.race([save, late]).finally(() => clearTimeout(timer))
+}
+
+/** 멈춤 이유: 다른 창이 이 수행을 이어받음 / 다른 창에서 이미 끝냄(3자 검토 2026-12-26 나-4) */
+export type TakenOver = 'opened' | 'finished'
+/** 저장이 거절된 까닭이 다른 창이면 멈춤 이유를 준다. 그 밖의 실패(용량·권한)는 null */
+export function takenOverBy(errorCode: string | null | undefined): TakenOver | null {
+  return errorCode === 'OPENED_ELSEWHERE' ? 'opened' : errorCode === 'ALREADY_FROZEN' ? 'finished' : null
 }
 
 /** 게임 화면 배지에 늘 보일 저장 상태. 기록 없이 하기는 이미 '기록 안 됨'이 보이므로 null */

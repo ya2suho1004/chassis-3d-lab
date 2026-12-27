@@ -222,7 +222,7 @@ describe('화면 연결', () => {
     const start = read('src/screens/StartScreen.tsx')
     expect(start).toMatch(/startOrResume\(\{ listDrafts: \(\) => repo\.listDrafts\(\), code: v\.code, sessionCode,/)
     const app = read('src/App.tsx')
-    expect(app).toMatch(/setCurrentRecordId\(screen\.draft\.recordId\)/)
+    expect(app).toMatch(/claimDraft\(screen\.draft\.recordId\)[\s\S]{0,700}setCurrentRecordId\(draft\.recordId\)/)
     expect(app).not.toMatch(/deleteDraft/)
   })
 

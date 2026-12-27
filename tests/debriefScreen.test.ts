@@ -129,7 +129,7 @@ describe('정리 화면 — 저장 실패', () => {
     const t = text(render({ run: f.run, completionStatus: f.completionStatus, envelope: null, saveError: 'QUOTA', frozenPayload: f.payload, onRetrySave: async () => null }))
     expect(t).not.toContain('실습장으로 이동')
     expect(t).toContain('기록 파일 내려받기')
-    expect(t).toContain('계속 안 되면 기록 파일을 내려받아 선생님께 전달하세요. 손실 방지를 보장하지는 않아요.')
+    expect(t).toContain('계속 안 되면 기록 파일을 내려받아 선생님께 전달하세요. 파일을 열어도 내용은 보이지 않아요. 손실 방지를 보장하지는 않아요.')
     expect(t).not.toMatch(/CSV|JSON 내려받기/)
   })
   test('저장 성공·기록 없이 하기에는 내려받기가 없다', () => {

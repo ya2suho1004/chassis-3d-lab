@@ -46,3 +46,8 @@ export function formatErrorText(reasonCode: string | null, isTurning: boolean): 
 export function eventLimitNote(): { kind: 'guidance'; title: string; text: null; plain: string } {
   return { kind: 'guidance', title: '기록 한도', text: null, plain: `기록이 ${EVENT_LIMIT}개로 가득 차서 이 조작은 남지 않았어요. ‘중단하고 끝내기’를 누르고 선생님께 알려 주세요.` }
 }
+
+/** 답을 이 기기에 저장하지 못해 받지 않았을 때(3자 검토 2026-12-26 나-5, 결정 D61). 맞았는지는 말하지 않는다 */
+export function answerNotSavedNote(label: string, itemId: string): { kind: 'guidance'; title: string; text: null; plain: string; focusItem: string } {
+  return { kind: 'guidance', title: '저장하지 못했어요', text: null, plain: `${label} 답을 아직 받지 않았어요. ‘입력’을 다시 눌러 주세요. 계속 안 되면 새로고침하고, 처음처럼 들어와 ‘이어서 하기’를 누르세요.`, focusItem: itemId }
+}

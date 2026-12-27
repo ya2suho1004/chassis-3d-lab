@@ -27,7 +27,7 @@ import { turningRigState } from '../scene/turningRig'
 import { loadSceneLayout, nearEquipment, vehiclePlacement, type LabelMode, type Pt, type SceneLayout } from '../scene/layoutModel'
 import { TaskScreen, type TaskContext } from './TaskScreen'
 import { FeedbackBox } from './FeedbackBox'
-import { saveBadge, type SaveState } from '../app/saveRecovery'
+import { saveBadge, type SaveState, type TakenOver } from '../app/saveRecovery'
 import { Joystick, type MoveInput } from '../scene/Joystick'
 import { NpcDialog, panelWorkOrder } from './NpcDialog'
 import { Icon } from './Icon'
@@ -80,7 +80,7 @@ function measureTrack(root: HTMLElement | null): ArrowTrack | null {
   return buildTrack({ w: r.width, h: r.height }, boxes)
 }
 
-export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = false, profile = DEFAULT_PROFILE, onProfileChange, session, task, mode, run, after = null, onEnd, onReceiveTask, onRunChange, onFinish }: {
+export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = false, profile = DEFAULT_PROFILE, onProfileChange, session, task, mode, run, after = null, onEnd, onReceiveTask, onRunChange, onFinish, onTakenOver }: {
   /** 소리 엔진과 켬 상태(설계 2026-11-12 §4.7): App이 갖고 있어 결과 화면까지 이어진다. 교실에서 여러 대가 함께 켜지므로 처음엔 끔 */
   sound: LabSound
   soundOn: boolean
@@ -103,6 +103,8 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
   onReceiveTask: () => Promise<string | null>
   onRunChange: (run: TaskRun) => void
   onFinish: (run: TaskRun, status: 'completed' | 'aborted', envelope: DeliveryEnvelope | null, saveError: string | null, payload?: RecordPayload | null) => void
+  /** 다른 창이 이 수행을 이어받았거나 이미 끝냄 — 과제 패널이 저장하다 알게 된다(나-4) */
+  onTakenOver?: (why: TakenOver) => void
 }) {
   const layout = useMemo(() => layoutFor(session.vehicleEntryDirection), [session.vehicleEntryDirection])
   const [pos, setPos] = useState<Pt>(layout.studentStart)
@@ -618,7 +620,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
             <TaskScreen repo={repo} noRecord={noRecord} session={session} initialRun={run} embedded initialSaveStatus={saveStatusRef.current} onSaveStatus={onSaveStatus} onRunChange={onRunChange} onContext={onContext}
               proximity={{ nearIds, labelOf: (id) => layout.equipment.find((e) => e.id === id)?.label ?? id }}
               recordHost={recordHost} onAskAi={noRecord ? undefined : askAiFromRecord}
-              onFinish={onGameFinish} />
+              onFinish={onGameFinish} onTakenOver={onTakenOver} />
           </aside>
         )}
         {/* 기록 창 자리(설계 2026-11-10): 작업 목록 밖에 두어 목록을 닫아도 창이 보인다. 층은 z 7(질문 창 아래) */}
@@ -753,7 +755,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
           {run && (
             <TaskScreen repo={repo} noRecord={noRecord} session={session} initialRun={run} embedded initialSaveStatus={saveStatusRef.current} onSaveStatus={onSaveStatus} onRunChange={onRunChange}
               proximity={displayMode === 'threeD' ? { nearIds, labelOf: (id) => layout.equipment.find((e) => e.id === id)?.label ?? id } : null}
-              onFinish={onFinish} />
+              onFinish={onFinish} onTakenOver={onTakenOver} />
           )}
 
           {!reviewOpen && !noRecord && (

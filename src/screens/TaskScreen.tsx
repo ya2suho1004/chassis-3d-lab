@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 import { codeLabel, feedbackFor, guidanceFor } from '../app/session'
 import { answerFeedbackAllowed } from '../domain/feedbackPolicy'
 import type { RecordPayload, SessionContext } from '../domain/record'
-import { attempt, calculatorKindOf, logCalculation, markFeedbackShown, pauseRun, requestHint, resumeRun, serializeRun, submitResponse, type OffSubStep, type TaskRun } from '../domain/taskEngine'
+import { attempt, calculatorKindOf, logCalculation, markFeedbackShown, pauseRun, requestHint, resumeRun, serializeRun, submitResponse, type OffSubStep, type SubmitOutcome, type TaskRun } from '../domain/taskEngine'
 import { buildRecordPayload } from '../domain/record'
-import type { Repository } from '../records/repository'
-import { createSaveTracker, type SaveState } from '../app/saveRecovery'
+import type { Repository, SaveResult } from '../records/repository'
+import { createSaveTracker, takenOverBy, withinSaveWait, type SaveState, type TakenOver } from '../app/saveRecovery'
 import type { DeliveryEnvelope } from '../records/types'
 import { inspectPerformance, visibleInspection, type InspectionIssue } from '../domain/npcInspection'
 import type { FeedbackText } from '../domain/types'
@@ -25,7 +25,7 @@ import { NumberField, type FieldIo } from './RecordFields'
 import { CalculatorPanel } from './Calculator'
 import { inspectionIssueOrder, stepIssueLabel, stepsForDisplay } from '../app/stepDisplayOrder'
 import type { CalcEvaluation } from '../app/calculator'
-import { engineConfirmedText, eventLimitNote, formatErrorText, gaugeWaitText, liftConfirmedText, offSubText } from '../app/actionNotes'
+import { answerNotSavedNote, engineConfirmedText, eventLimitNote, formatErrorText, gaugeWaitText, liftConfirmedText, offSubText } from '../app/actionNotes'
 import { OFF_LABEL, offButtons } from '../app/offButtons'
 
 const newId = () => newUuid()
@@ -86,12 +86,14 @@ function useCountUp(active: boolean, ms = 1500): number {
 
 export interface Proximity { nearIds: string[]; labelOf: (id: string) => string }
 
-export function TaskScreen({ repo, noRecord = false, session, initialRun, onFinish, embedded = false, proximity = null, onRunChange, onContext, initialSaveStatus = 'saved', onSaveStatus, recordHost = null, onAskAi }: {
+export function TaskScreen({ repo, noRecord = false, session, initialRun, onFinish, onTakenOver, embedded = false, proximity = null, onRunChange, onContext, initialSaveStatus = 'saved', onSaveStatus, recordHost = null, onAskAi }: {
   /** 비기록 모드: 저장 상태 대신 "기록 안 됨"을 보인다 */
   noRecord?: boolean
   repo: Repository; session: SessionContext; initialRun: TaskRun
   onFinish: (run: TaskRun, status: 'completed' | 'aborted', envelope: DeliveryEnvelope | null, saveError: string | null, payload?: RecordPayload | null) => void
   /** 실습장 화면 안에 끼워 넣을 때 true(머리글 생략) */
+  /** 다른 창이 이 수행을 이어받았거나 이미 끝내서 이 창이 저장할 수 없을 때(나-4). 부모가 이 화면을 내리고 멈춤 화면을 보인다 */
+  onTakenOver?: (why: TakenOver) => void
   embedded?: boolean
   /** 3D 모드에서 장비 근접 여부. null이면 게이팅 없음(도식 모드) */
   proximity?: Proximity | null
@@ -131,15 +133,20 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
 
   // 의미 있는 상태 변화마다 초안을 자동 저장한다(네트워크 없음). 실패는 화면에 표시한다.
   const [trackSave] = useState(() => createSaveTracker(setSaveStatus, () => finishingRef.current))
-  const saveDraftOf = (r: TaskRun) => trackSave(() => repo.saveDraft({ recordId: session.recordId, session, snapshot: serializeRun(r), savedAt: new Date().toISOString() }))
+  const saveDraftOf = async (r: TaskRun): Promise<SaveResult> => {
+    const res = await trackSave(() => repo.saveDraft({ recordId: session.recordId, session, snapshot: serializeRun(r), savedAt: new Date().toISOString() }))
+    const why = finishingRef.current ? null : takenOverBy(res.errorCode)
+    if (why) onTakenOver?.(why)
+    return res
+  }
   useEffect(() => {
     if (run === initialRun || finishingRef.current) return
-    saveDraftOf(run)
+    void saveDraftOf(run)
   }, [run, repo, session, initialRun]) // eslint-disable-line react-hooks/exhaustive-deps
   /** 저장 실패 뒤 지금 상태로 다시 저장(D4). 확정을 시작한 뒤에는 하지 않는다(지운 초안이 다시 생기지 않게) */
   const retrySave = () => {
     if (finishingRef.current) return
-    saveDraftOf(runRef.current)
+    void saveDraftOf(runRef.current)
   }
   // 저장 중에 화면이 바뀌면 앞 패널의 결과를 받을 길이 없어 '저장 중'에 멈춘다. 지금 상태를 다시 저장해 결과를 받는다(같은 수행 초안 덮어쓰기, 독립 검토 4번)
   useEffect(() => {
@@ -167,7 +174,11 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
     try {
       payload = buildRecordPayload(finalRun, session, { completedAtIso: new Date().toISOString(), completionStatus: status })
       const r = await repo.freezeRecord(payload)
-      if (r.status === 'failed') return onFinish(finalRun, status, null, r.errorCode ?? 'FREEZE_FAILED', payload)
+      if (r.status === 'failed') {
+        const why = takenOverBy(r.errorCode)
+        if (why && onTakenOver) return onTakenOver(why)
+        return onFinish(finalRun, status, null, r.errorCode ?? 'FREEZE_FAILED', payload)
+      }
       const stored = await repo.loadRecord(session.recordId)
       onFinish(finalRun, status, stored?.envelope ?? null, null, stored?.payload ?? payload)
     } catch (e) {
@@ -319,16 +330,47 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
     setShown({ kind: 'guidance', title: label, text: null, plain: '지금은 위험하지 않은 행동이에요(기록하지 않아요).' })
   }
 
+  /** 답을 저장하는 중인지. 그동안 입력을 또 눌러도 한 번만 받는다 */
+  const savingAnswer = useRef(false)
   const submit = (itemId: string) => {
     setUnsavedWarned(false)
     listUnderWarning.current = null
+    if (savingAnswer.current) return
     const raw = inputs[itemId] ?? ''
-    const res = submitResponse(run, itemId, raw, newId())
+    const actionId = newId()
+    const res = submitResponse(run, itemId, raw, actionId)
+    if (res.outcome !== 'graded') return showUngraded(itemId, res)
+    void saveThenShow(itemId, raw, actionId)
+  }
+  /** 채점한 답은 이 기기에 저장된 뒤에만 받고, 맞았는지도 그때 보인다(나-5, 결정 D61). 저장하지 못하면 수행을 그대로 두고 다시 누르게 한다.
+   *  저장하는 동안 다른 조작(멈춤·힌트)이 있었으면 그 수행 위에 같은 답을 다시 넣고 저장한다 */
+  const saveThenShow = async (itemId: string, raw: string, actionId: string) => {
+    savingAnswer.current = true
+    try {
+      for (;;) {
+        const base = runRef.current
+        const res = submitResponse(base, itemId, raw, actionId)
+        if (res.outcome !== 'graded') return showUngraded(itemId, res)
+        const saved = await withinSaveWait(saveDraftOf(res.run))
+        if (finishingRef.current) return
+        if (saved.status !== 'saved') return takenOverBy(saved.errorCode) ? undefined : setShown(answerNotSavedNote(ITEM_LABEL[itemId] ?? itemId, itemId))
+        if (runRef.current === base) return showGraded(itemId, base, res)
+      }
+    } finally {
+      savingAnswer.current = false
+    }
+  }
+  /** 채점하지 않은 입력(빈칸·형식 오류·기록 한도·멈춤). 맞았는지와 상관없어 저장을 기다리지 않는다 */
+  const showUngraded = (itemId: string, res: SubmitOutcome) => {
     if (res.outcome === 'eventLimit') return showLimit(res.run)
     if (res.outcome === 'ignored') return setShown({ kind: 'guidance', title: '값을 입력하세요', text: null, plain: `${ITEM_LABEL[itemId]} 칸이 비어 있어요.` })
     if (res.outcome === 'invalid') return show(res.run, { kind: 'explanatory', title: '입력 형식 오류', text: null, plain: formatErrorText(res.reasonCode, isTurning) }, null)
     // 저장·맞음 안내는 실제로 채점·저장된 때만(멈춤 중 같은 뜻밖의 결과에는 아무 말도 하지 않는다)
-    if (res.outcome !== 'graded') { setRun(res.run); return setShown(null) }
+    setRun(res.run)
+    setShown(null)
+  }
+  /** 저장된 답의 안내. before: 이 답을 넣기 전 수행 */
+  const showGraded = (itemId: string, before: TaskRun, res: SubmitOutcome) => {
     // 무안내 모드: 필수 응답 6개의 최초 답이 모두 저장되기 전에는 정오를 알려 주지 않는다(feedbackPolicy, 제안 상태)
     if (!answerFeedbackAllowed(res.run)) {
       setRun(res.run)
@@ -336,7 +378,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
       return setShown({ kind: 'guidance', title: `${ITEM_LABEL[itemId]} 입력 저장`, text: null, plain: remaining > 0 ? `저장했어요. 남은 ${remaining}칸을 모두 입력하면 맞았는지 알려 줄게요.` : '처음 답을 모두 저장했어요.' })
     }
     // 방금 마지막 최초 응답이 저장됐는가(안내 없음). 그러면 틀린 칸마다 고치기를 붙인다(설계 §6, 마무리 §4) — 그 답이 틀렸을 때도
-    const lastFirst = run.difficultyMode === 'unguided' && !answerFeedbackAllowed(run)
+    const lastFirst = before.difficultyMode === 'unguided' && !answerFeedbackAllowed(before)
     const wrongIds = res.run.responses.items.filter((i) => i.finalCorrect === false).map((i) => i.itemId)
     if (res.grading?.correct === false) return show(res.run, { kind: 'explanatory', title: `${ITEM_LABEL[itemId]} — 다시 확인하세요`, text: feedbackFor(task, res.feedbackKey, itemId), ...(lastFirst ? { fixItems: wrongIds } : {}) }, res.feedbackKey, itemId)
     setRun(res.run)

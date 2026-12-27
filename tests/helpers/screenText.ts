@@ -4,11 +4,11 @@ import ts from 'typescript'
 
 /** 학생이 보는 화면의 글이 들어 있는 파일. 교사 화면과 작업지시서(실제 문서 말투)는 뺀다 */
 export const STUDENT_FILES = [
-  'src/App.tsx', 'src/app/actionNotes.ts', 'src/app/intro.ts', 'src/app/practiceSpec.ts', 'src/app/recordSteps.ts', 'src/app/session.ts',
+  'src/App.tsx', 'src/app/actionNotes.ts', 'src/app/intro.ts', 'src/app/practiceSpec.ts', 'src/app/recordFile.ts', 'src/app/recordSteps.ts', 'src/app/session.ts',
   'src/app/debrief.ts', 'src/app/labGuide.ts', 'src/app/reactions.ts', 'src/app/saveRecovery.ts', 'src/app/stepDisplayOrder.ts', 'src/app/workLog.ts',
   'src/chat/ChatPanel.tsx', 'src/scene/LabScene.tsx',
   ...['AvatarScreen', 'Calculator', 'CodexWindow', 'FeedbackBox', 'IntroScreen', 'LabScreen', 'NpcDialog', 'ProgressDots', 'RecordFields', 'RecordSheet',
-    'RecordWindow', 'ResultScreen', 'ResumeScreen', 'SceneGuard', 'StartScreen', 'TaskScreen', 'TurningDialPicture', 'WorkLog'].map((n) => `src/screens/${n}.tsx`),
+    'RecordWindow', 'ResultScreen', 'ResumeScreen', 'SceneGuard', 'StartScreen', 'TakenScreen', 'TaskScreen', 'TurningDialPicture', 'WorkLog'].map((n) => `src/screens/${n}.tsx`),
 ]
 
 export function screenTexts(path: string): { line: number; text: string }[] {

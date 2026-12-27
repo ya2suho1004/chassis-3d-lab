@@ -9,7 +9,7 @@ import { TaskScreen, type Shown } from '../src/screens/TaskScreen'
 import { FeedbackBox } from '../src/screens/FeedbackBox'
 import { NumberField } from '../src/screens/RecordFields'
 import { answer, brakeToEnter, brakeToOff, brakeToPress, id, safe, step, turnToSteer } from './helpers/recordRuns'
-import { button, findAll, mount } from './helpers/hookDriver'
+import { button, findAll, mount, settle } from './helpers/hookDriver'
 
 const MODES: DifficultyMode[] = ['guided', 'unguided']
 /** 힌트 요청으로 사건을 n개까지 채운다 */
@@ -143,16 +143,19 @@ describe('화면: 한도에 닿으면 늘 같은 안내', () => {
     expect(s.shown()).toEqual(note)
   })
 
-  test('199개에서는 평소대로 알린다', () => {
+  test('199개에서는 평소대로 알린다', async () => {
     const right = open(fillTo(brakeToEnter('guided'), EVENT_LIMIT - 1))
     right.put('axleWeight', '600')
+    await settle() // 답은 저장된 뒤에 받는다(결정 D61)
     expect(right.shown()!.plain).toBe('맞아요. 다음으로 가세요.')
     expect(right.run().events).toHaveLength(EVENT_LIMIT)
     const wrong = open(fillTo(brakeToEnter('guided'), EVENT_LIMIT - 1))
     wrong.put('axleWeight', '1')
+    await settle()
     expect(wrong.shown()!.title).toMatch(/다시 확인하세요/)
     const un = open(fillTo(brakeToEnter('unguided'), EVENT_LIMIT - 1))
     un.put('axleWeight', '1')
+    await settle()
     expect(un.shown()!.plain).toMatch(/^저장했어요\./)
     const hz = open(brakeToEnter('guided'))
     hz.press('가속 페달 밟기')

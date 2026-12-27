@@ -14,8 +14,14 @@ export function openMemoryRepository(): Repository {
 
   return {
     async saveDraft(d) {
+      if (records.has(d.recordId)) return { status: 'failed', errorCode: 'ALREADY_FROZEN' }
       drafts.set(d.recordId, structuredClone(d))
       return { status: 'saved' }
+    },
+    // 이 저장소는 창 하나만 쓰므로 어느 창의 것인지 적지 않는다
+    async claimDraft(recordId) {
+      const d = drafts.get(recordId)
+      return d ? { status: 'claimed', draft: structuredClone(d) } : { status: 'gone' }
     },
     async loadDraft(recordId) {
       const d = drafts.get(recordId)
