@@ -8,7 +8,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { distanceToFootprint, footprintOf, labelState, type LabelMode, type Pt, type SceneEquipment, type SceneLayout } from './layoutModel'
 import { advanceAlongPath, buildNavGrid, findPath, smoothPath } from './pathfind'
 import { STICK_DEADZONE, approachSpeed, nextWalking, pathArrived, pathRemaining, pathSpeed, stickTargetSpeed, walkPlayback } from './locomotion'
-import { OUTSIDE_DISTANCE, type BrakeRigState } from './brakeRig'
+import { BRAKE_RIG, OUTSIDE_DISTANCE, brakeBody, carStance, rollerDrive, wheelRoll, type BrakeRigState } from './brakeRig'
 import { AbsPanel, BrakeTesterBase, CarBody, CheckerSurround, Desk, FootprintFrame, Machine, Person, Roller, StaticCar, Stand, ToeGauge, WallSign, Wheel, Workbench, useMaterials, type Mats } from './models/models'
 import { TestCarModel, fitsTestCar } from './models/TestCarModel'
 import { BrakeTesterModel, fitsBrakeTester } from './models/BrakeTesterModel'
@@ -41,7 +41,7 @@ import { WorkshopEnv, probePoint } from './look/WorkshopEnv'
 import { makeFloorMaterial } from './look/floorMaterial'
 import { weather } from './look/shopMaterials'
 import { installSurfacePatch } from './look/surfacePatch'
-import { ShopDesk, ShopStand, ShopWorkbench } from './models/ShopKitModel'
+import { DESK_YAW, ShopDesk, ShopStand, ShopWorkbench } from './models/ShopKitModel'
 import { KeyLight } from './look/KeyLight'
 import { ToneSetup } from './look/ToneSetup'
 import { ModelSlot } from './ModelSlot'
@@ -189,7 +189,7 @@ function EquipmentModel({ e, m, facing, lowSpec, raised, readout, disc, backlash
       const code = <AbsPanel w={e.w} d={e.d} h={e.h} m={m} />
       return <group rotation-y={facing ?? (e.rotation * Math.PI) / 180}>{fitsAbsPanel(e) ? <ModelSlot fallback={code}><AbsPanelModel readout={readout} /></ModelSlot> : code}</group>
     }
-    case 'desk': { const code = <Desk w={e.w} d={e.d} h={e.h} m={m} />; return <ModelSlot fallback={code}><ShopDesk w={e.w} d={e.d} h={e.h} fallback={code} /></ModelSlot> }
+    case 'desk': { const code = <Desk w={e.w} d={e.d} h={e.h} m={m} />; return <group rotation-y={DESK_YAW}><ModelSlot fallback={code}><ShopDesk w={e.w} d={e.d} h={e.h} fallback={code} /></ModelSlot></group> }
     case 'toeGauge': return <ToeGauge w={e.w} d={e.d} h={e.h} m={m} />
     case 'lift': return <LiftRig e={e} m={m} lowSpec={lowSpec} raised={raised} car={LIFT_CARS[id] ?? null} />
     case 'vehicle': {
@@ -293,13 +293,13 @@ function approach(cur: number, target: number, rate: number, dt: number): number
   return Math.abs(target - next) < 1e-3 ? target : next
 }
 
-const ROLLER_R = 0.1
-const WHEEL_R = 0.3
-const LIFT_RISE = 0.15
+const ROLLER_R = BRAKE_RIG.rollerR
+const WHEEL_R = BRAKE_RIG.wheelR
+const LIFT_RISE = BRAKE_RIG.liftRise
 const ROLLER_SPIN = 14 // rad/s
 /** 덮개판은 바닥 높이(사진 28) — 장면에서는 얇은 판으로 그리고 롤러는 판 아래 홈에 둔다 */
 export const TESTER_PLATE_H = 0.05
-const ROLLER_DZ = 0.28 // 바퀴 하나를 받치는 앞뒤 롤러 간격의 절반(가정)
+const ROLLER_DZ = BRAKE_RIG.rollerDz // 바퀴 하나를 받치는 앞뒤 롤러 간격의 절반(가정)
 const ROLLER_Y = WHEEL_R - Math.sqrt((WHEEL_R + ROLLER_R) ** 2 - ROLLER_DZ ** 2) // 바퀴가 두 롤러에 걸리는 높이
 
 /** 리프트 위에 올려 둔 차량(사진 8: 가운데 리프트 위 1세대 아반떼). 위치·방향은 가정 */
@@ -394,13 +394,15 @@ function BrakeRig({ tester, vehicle, rig, m, selected, testerSelected, vehicleLa
   const frontWheelRefs = useRef<Array<THREE.Object3D | null>>([])
   // 품질 높음 + 치수가 맞으면 블렌더 모델(바퀴 노드를 같은 방식으로 돌린다), 아니면 코드 차량
   const useModel = fitsTestCar(vehicle)
-  const onModelWheels = useCallback((front: THREE.Object3D[], rear: THREE.Object3D[]) => { frontWheelRefs.current = front; rearWheelRefs.current = rear }, [])
+  const onModelWheels = useCallback((front: THREE.Object3D[], rear: THREE.Object3D[], body: THREE.Object3D | null) => { frontWheelRefs.current = front; rearWheelRefs.current = rear; bodyRef.current = body }, [])
   // 시험기도 같은 규칙: 블렌더 모델의 롤러·리프트 판 노드를 코드 시험기와 같은 방식으로 움직인다
   const wheelX = vehicle.w / 2 - 0.1
   const useTesterModel = fitsBrakeTester(tester, wheelX)
   const onTesterParts = useCallback((rollers: THREE.Object3D[], lifts: THREE.Object3D[]) => { rollerRefs.current = rollers; liftRefs.current = lifts }, [])
   const s = useRef({ dist: target.dist, lift: target.lift, spin: 0, brake: 0, t: 0 })
-  const bodyRef = useRef<THREE.Group>(null)
+  /** 차 전체 자세(뒷바퀴가 리프트 판·롤러를 타고 오르내림)와, 제동 때 눌리는 차체(바퀴는 빼고) */
+  const stanceRef = useRef<THREE.Group>(null)
+  const bodyRef = useRef<THREE.Object3D | null>(null)
 
   useFrame((_, dt) => {
     const st = s.current
@@ -411,20 +413,21 @@ function BrakeRig({ tester, vehicle, rig, m, selected, testerSelected, vehicleLa
     st.brake = approach(st.brake, rig.braking ? 1 : 0, 4, dt)
     st.t += dt
     st.spin = approach(st.spin, rig.rollersSpinning ? ROLLER_SPIN * (1 - 0.55 * st.brake) : 0, 2.5, dt)
-    // 차량 위치·높이: 진입·이탈 중이면 바퀴가 이동 거리만큼 구른다
-    const lift = rig.vehicle === 'outside' ? 0 : st.lift
-    if (carRef.current) carRef.current.position.set(vehicle.x + away.x * st.dist, lift, vehicle.z + away.z * st.dist)
+    // 차량 위치·자세: 앞바퀴는 바닥에, 뒷바퀴는 바닥·롤러·리프트 판 위에. 진입·이탈 중이면 바퀴가 이동 거리만큼 구른다
+    if (carRef.current) carRef.current.position.set(vehicle.x + away.x * st.dist, 0, vehicle.z + away.z * st.dist)
+    if (stanceRef.current) { const p = carStance(st.dist, st.lift); stanceRef.current.position.set(0, p.y, p.z); stanceRef.current.rotation.x = p.pitch }
     for (const m of liftRefs.current) if (m) m.position.y = st.lift - 0.02
-    const rollerTurn = st.spin * Math.min(dt, 0.1)
-    for (const m of rollerRefs.current) if (m) m.rotation.x += rollerTurn
-    const roll = (st.dist - prevDist) / WHEEL_R
+    const drive = rollerDrive(st.spin * Math.min(dt, 0.1), theta)
+    for (const m of rollerRefs.current) if (m) m.rotation.x += drive.roller
+    const roll = wheelRoll(st.dist - prevDist)
     // 롤러가 돌면 뒷바퀴도 롤러에 맞물려 반대로 돈다(들린 상태에서는 닿지 않음)
-    const rearDrive = st.lift < 0.02 && rig.vehicle !== 'outside' ? -rollerTurn * (ROLLER_R / WHEEL_R) * (1 - st.brake) : 0
-    // 제동하면 차체가 살짝 눌리고 잠깐 떨린다(모션 줄이기면 떨림 없음)
+    const rearDrive = st.lift < 0.02 && rig.vehicle !== 'outside' ? drive.wheel * (1 - st.brake) : 0
+    // 제동하면 차체만 살짝 눌리고 잠깐 떨린다(바퀴는 롤러에 얹힌 채, 모션 줄이기면 떨림 없음)
     if (bodyRef.current) {
       const shake = prefersReducedMotion ? 0 : 0.003 * st.brake * (1 - st.brake) * 4 * Math.sin(st.t * 38)
-      bodyRef.current.position.y = -0.012 * st.brake + shake
-      bodyRef.current.rotation.x = 0.006 * st.brake
+      const b = brakeBody(st.brake)
+      bodyRef.current.position.y = b.y + shake
+      bodyRef.current.rotation.x = b.pitch
     }
     for (const m of rearWheelRefs.current) if (m) m.rotation.x += roll + rearDrive
     for (const m of frontWheelRefs.current) if (m) m.rotation.x += roll
@@ -436,7 +439,7 @@ function BrakeRig({ tester, vehicle, rig, m, selected, testerSelected, vehicleLa
   const tapVehicle = (ev: ThreeEvent<MouseEvent>) => { if (ev.delta < TAP_MAX_PX) { ev.stopPropagation(); onTapVehicle() } }
   const codeCar = (
     <>
-      <group onClick={tapVehicle}>
+      <group ref={(g) => { if (g) bodyRef.current = g }} onClick={tapVehicle}>
         <CarBody w={vehicle.w} d={vehicle.d} h={vehicle.h} m={m} highlight={selected} />
       </group>
       {[-wheelX, wheelX].map((x, i) => {
@@ -483,9 +486,9 @@ function BrakeRig({ tester, vehicle, rig, m, selected, testerSelected, vehicleLa
           </Html>
         )}
       </group>
-      <group ref={carRef} position={[vehicle.x + away.x * target.dist, rig.vehicle === 'outside' ? 0 : target.lift, vehicle.z + away.z * target.dist]}>
+      <group ref={carRef} position={[vehicle.x + away.x * target.dist, 0, vehicle.z + away.z * target.dist]}>
         <group rotation-y={theta}>
-          <group ref={bodyRef}>
+          <group ref={stanceRef}>
           {useModel ? (
             <ModelSlot fallback={codeCar}>
               <group onClick={tapVehicle}><TestCarModel highlight={selected} onWheels={onModelWheels} brakeLights={rig.braking} /></group>

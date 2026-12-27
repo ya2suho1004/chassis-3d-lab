@@ -6,7 +6,7 @@ import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { K3_FRONT_WHEEL, STRAIGHT, type TurningRig } from '../turningRig'
+import { K3_FRONT_WHEEL, STRAIGHT, standK3, type TurningRig } from '../turningRig'
 import { TurntableDial } from './TurntableDial'
 import { assetUrl } from '../../app/assetUrl'
 
@@ -46,6 +46,7 @@ const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia?
  */
 export function K3Model({ alongX = false, steer = STRAIGHT }: { alongX?: boolean; steer?: TurningRig }) {
   const scene = useCarScene(K3_URL)
+  useLayoutEffect(() => { standK3(scene) }, [scene])
   const wheels = useMemo(() => ({ left: scene.getObjectByName('Wheel_FL') ?? null, right: scene.getObjectByName('Wheel_FR') ?? null }), [scene])
   const ptrL = useRef<THREE.Group>(null), ptrR = useRef<THREE.Group>(null)
   const cur = useRef({ left: 0, right: 0 })

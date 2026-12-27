@@ -3,10 +3,23 @@
 // 실제 장비 눈금판의 모양을 본뜬 것이 아니라(실측 아님) 읽기 쉽게 그린 것이다.
 import { useMemo } from 'react'
 import * as THREE from 'three'
+import { TURN_PLATE_TOP } from '../turningRig'
 
 /** 눈금 반지름(m): 타이어 반폭(약 0.11)보다 바깥, 측정판 반변(0.25)보다 안 */
 const R_IN = 0.165, R_TICK = 0.2, R_NUM = 0.228, SIZE = 0.5
 const PX = 1024
+/** 눈금판 높이(m): 측정판 손잡이(높이 약 0.06) 위로 — 0° 눈금을 가리지 않게 */
+export const DIAL_Y = 0.066
+/** 눈금판 부채꼴: 안·바깥 반지름(m), 0°에서 양쪽으로 벌어진 각도 */
+const FAN = { rIn: 0.15, rOut: 0.247, half: (52 * Math.PI) / 180 } as const
+
+/** 눈금판 받침: 측정판 윗면에서 눈금판 바로 밑까지 채운 부채꼴(눈금판이 공중에 뜬 종이로 보이지 않게). 원점 = 눈금판 가운데, 바깥 = +x */
+export function dialBaseGeometry(): THREE.BufferGeometry {
+  const s = new THREE.Shape()
+  s.absarc(0, 0, FAN.rOut, -FAN.half, FAN.half, false); s.absarc(0, 0, FAN.rIn, FAN.half, -FAN.half, true); s.closePath()
+  const top = -0.0005, g = new THREE.ExtrudeGeometry(s, { depth: DIAL_Y - TURN_PLATE_TOP + top, bevelEnabled: false, curveSegments: 20 })
+  return g.rotateX(Math.PI / 2).translate(0, top, 0)
+}
 
 function dialTexture(): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null
@@ -17,7 +30,7 @@ function dialTexture(): THREE.CanvasTexture | null {
   const c = PX / 2, k = PX / SIZE
   // 바탕: 연노랑 부채꼴(−52°~52°)
   g.fillStyle = 'rgba(255,248,214,0.96)'
-  g.beginPath(); g.arc(c, c, 0.247 * k, -52 * Math.PI / 180, 52 * Math.PI / 180); g.arc(c, c, 0.15 * k, 52 * Math.PI / 180, -52 * Math.PI / 180, true); g.closePath(); g.fill()
+  g.beginPath(); g.arc(c, c, FAN.rOut * k, -FAN.half, FAN.half); g.arc(c, c, FAN.rIn * k, FAN.half, -FAN.half, true); g.closePath(); g.fill()
   g.strokeStyle = '#1b1b1b'; g.fillStyle = '#1b1b1b'; g.lineCap = 'butt'
   for (let a = -45; a <= 45; a++) {
     const t = (a * Math.PI) / 180
@@ -44,9 +57,11 @@ function dialTexture(): THREE.CanvasTexture | null {
  */
 export function TurntableDial({ x, z, outward, pointerRef }: { x: number; z: number; outward: 1 | -1; pointerRef: React.Ref<THREE.Group> }) {
   const tex = useMemo(dialTexture, [])
+  const base = useMemo(dialBaseGeometry, [])
   return (
-    <group position={[x, 0.066, z]}>{/* 측정판 손잡이(높이 약 0.06) 위로 — 0° 눈금을 가리지 않게 */}
+    <group position={[x, DIAL_Y, z]}>
       <group rotation-y={outward === 1 ? 0 : Math.PI}>
+        <mesh geometry={base}><meshStandardMaterial color="#35383c" metalness={0.4} roughness={0.5} /></mesh>
         {tex && (
           <mesh rotation-x={-Math.PI / 2} renderOrder={2}>
             <planeGeometry args={[SIZE, SIZE]} />
