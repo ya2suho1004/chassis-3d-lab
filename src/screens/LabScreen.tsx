@@ -448,8 +448,9 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
             onSelectEquipment={selectEquipment} onNpcTap={() => { tapNpc(); if (!gate.closed) setNpcOpen(true) }} onMove={onMove} moveRequestRef={moveRequestRef} rig={rig} labelMode={labelMode} holdStill={recording || codexOpen} studentName={nickname} />
           </SceneGuard>
         </div>
-        {/* 목적지 방향 화살표(안내 있음): 걷기 조작이 되는 상태에서만 그린다. 자리와 방향은 3D 쪽(GoalBeacon)이 매 화면 정한다 */}
-        {requiredNow && !talking && !viewing && !practicing && !recording && !drawerOpen && !chatOpen && <div ref={goalArrow} className="g-goalarrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 4l15 8-15 8 4-8z" fill="currentColor" /></svg></div>}
+        {/* 목적지 방향 화살표(안내 있음): 걷기 조작이 되는 상태에서만 그린다. 자리와 방향은 3D 쪽(GoalBeacon)이 매 화면 정한다.
+            key: GoalBeacon이 style을 직접 바꾸므로, 기본 화면으로 바뀔 때 React가 이 요소를 과제 칸(.labgrid)으로 돌려 쓰면 과제 칸이 안 보이게 된다 */}
+        {requiredNow && !talking && !viewing && !practicing && !recording && !drawerOpen && !chatOpen && <div key="goal-arrow" ref={goalArrow} className="g-goalarrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 4l15 8-15 8 4-8z" fill="currentColor" /></svg></div>}
 
         {!talking && (
           <>
