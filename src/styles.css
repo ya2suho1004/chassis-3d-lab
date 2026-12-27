@@ -248,6 +248,9 @@ button.g-save.bad { font:inherit; font-weight:700; color:#fff; background:#b3261
 /* 불러오기 화면 · 첫 조작 안내 · 품질 알림 */
 .g-loading { position:absolute; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:#1d2733; color:#fff; }
 .g-loading b { font-size:20px; }
+.scene-fail { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:20px; text-align:center; background:#1d2733; color:#fff; }
+.scene-fail b { font-size:18px; }
+.scene-fail p { margin:0; max-width:320px; }
 .g-bar { width:min(360px, 70vw); height:10px; border-radius:5px; background:rgba(255,255,255,.18); overflow:hidden; }
 .g-bar span { display:block; height:100%; background:#ffd54a; transition:width .2s; }
 .g-loading small { color:#c8d3e0; }

@@ -2,7 +2,7 @@
 // 이 장면은 '개발용 임시 배치'를 그린다. 실제 학교 재현 완료가 아니다(layoutConfirmed=false).
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Html, OrbitControls, useProgress } from '@react-three/drei'
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { distanceToFootprint, footprintOf, labelState, type LabelMode, type Pt, type SceneEquipment, type SceneLayout } from './layoutModel'
@@ -44,6 +44,7 @@ import { installSurfacePatch } from './look/surfacePatch'
 import { ShopDesk, ShopStand, ShopWorkbench } from './models/ShopKitModel'
 import { KeyLight } from './look/KeyLight'
 import { ToneSetup } from './look/ToneSetup'
+import { ModelSlot } from './ModelSlot'
 import { FOOT_SHADE_Y, footShadeTexture } from './look/footShade'
 import { FloorShadowBake } from './look/FloorShadowBake'
 
@@ -157,7 +158,7 @@ function Avatar({ pos, heading, moving, speed, oneShot, ppe, look, name }: { pos
     <group position={[pos.x, 0, pos.z]}>
       <BlobShadow />
       <group ref={turn}>
-        <Suspense fallback={code}><CharacterModel action={moving ? 'Walk' : oneShot ?? 'Idle'} outfit={outfit} goggles={ppe} look={look} rate={rate} /></Suspense>
+        <ModelSlot key={look.body} fallback={code}><CharacterModel action={moving ? 'Walk' : oneShot ?? 'Idle'} outfit={outfit} goggles={ppe} look={look} rate={rate} /></ModelSlot>
       </group>
       {name && <Html position={[0, studentNameTagY(look.body), 0]} center style={{ pointerEvents: 'none' }}><div className="label3d me">{name}</div></Html>}
     </group>
@@ -177,7 +178,7 @@ function Instructor({ facing, talking = false, nod = false }: { facing: number; 
     if (next !== action) setAction(next)
   })
   const code = <Person suit={INSTRUCTOR_OUTFIT.trim!} vest={INSTRUCTOR_OUTFIT.top} helmet="#ffffff" height={INSTRUCTOR_HEIGHT} head={0.467} />
-  return <group rotation-y={facing}><BlobShadow size={1.05} /><Suspense fallback={code}><CharacterModel instructor action={action} outfit={INSTRUCTOR_OUTFIT} goggles nod={nod} /></Suspense></group>
+  return <group rotation-y={facing}><BlobShadow size={1.05} /><ModelSlot fallback={code}><CharacterModel instructor action={action} outfit={INSTRUCTOR_OUTFIT} goggles nod={nod} /></ModelSlot></group>
 }
 
 /** 장비 종류·ID로 모델을 고른다. 모르는 종류는 예전처럼 상자로 그린다. */
@@ -186,38 +187,38 @@ function EquipmentModel({ e, m, facing, lowSpec, raised, readout, disc, backlash
   switch (e.kind) {
     case 'panel': {
       const code = <AbsPanel w={e.w} d={e.d} h={e.h} m={m} />
-      return <group rotation-y={facing ?? (e.rotation * Math.PI) / 180}>{fitsAbsPanel(e) ? <Suspense fallback={code}><AbsPanelModel readout={readout} /></Suspense> : code}</group>
+      return <group rotation-y={facing ?? (e.rotation * Math.PI) / 180}>{fitsAbsPanel(e) ? <ModelSlot fallback={code}><AbsPanelModel readout={readout} /></ModelSlot> : code}</group>
     }
-    case 'desk': { const code = <Desk w={e.w} d={e.d} h={e.h} m={m} />; return <Suspense fallback={code}><ShopDesk w={e.w} d={e.d} h={e.h} fallback={code} /></Suspense> }
+    case 'desk': { const code = <Desk w={e.w} d={e.d} h={e.h} m={m} />; return <ModelSlot fallback={code}><ShopDesk w={e.w} d={e.d} h={e.h} fallback={code} /></ModelSlot> }
     case 'toeGauge': return <ToeGauge w={e.w} d={e.d} h={e.h} m={m} />
     case 'lift': return <LiftRig e={e} m={m} lowSpec={lowSpec} raised={raised} car={LIFT_CARS[id] ?? null} />
     case 'vehicle': {
       // 사진 31 최소회전반경 차량(K3형 세단 + 회전반경 측정판), 사진 35 캠버·캐스터 차량(프라이드형 해치백)
       const code = <StaticCar w={e.w} d={e.d} h={e.h} m={m} />
       const alongX = e.w > e.d
-      if (id === 'min-turning-radius-01' && fitsK3(e)) return <Suspense fallback={code}><K3Model alongX={alongX} steer={steer ?? STRAIGHT} /></Suspense>
-      if (id === 'camber-caster-vehicle-01' && fitsPride(e)) return <Suspense fallback={code}><PrideModel alongX={alongX} /></Suspense>
+      if (id === 'min-turning-radius-01' && fitsK3(e)) return <ModelSlot fallback={code}><K3Model alongX={alongX} steer={steer ?? STRAIGHT} /></ModelSlot>
+      if (id === 'camber-caster-vehicle-01' && fitsPride(e)) return <ModelSlot fallback={code}><PrideModel alongX={alongX} /></ModelSlot>
       return code
     }
     case 'stand': {
       const code = <Stand w={e.w} d={e.d} h={e.h} m={m} kind={id.includes('shock') ? 'shock' : 'generic'} />
-      if (id === 'shock-absorber-stand-01' && fitsShockStand(e)) return <Suspense fallback={code}><ShockStandModel /></Suspense>
-      if (id === 'lining-shoe-stand-01' || id === 'propshaft-axle-stand-01') return <Suspense fallback={code}><ShopStand kind={id === 'lining-shoe-stand-01' ? 'lining' : 'prop'} w={e.w} d={e.d} h={e.h} fallback={code} /></Suspense>
+      if (id === 'shock-absorber-stand-01' && fitsShockStand(e)) return <ModelSlot fallback={code}><ShockStandModel /></ModelSlot>
+      if (id === 'lining-shoe-stand-01' || id === 'propshaft-axle-stand-01') return <ModelSlot fallback={code}><ShopStand kind={id === 'lining-shoe-stand-01' ? 'lining' : 'prop'} w={e.w} d={e.d} h={e.h} fallback={code} /></ModelSlot>
       return code
     }
     case 'bench':
       if (id.includes('simulator')) {
         const code = <Machine w={e.w} d={e.d} h={e.h} m={m} kind="simulator" />
-        return id === 'transmission-simulator-01' && fitsTransmissionSimulator(e) ? <Suspense fallback={code}><TransmissionSimulatorModel /></Suspense> : code
+        return id === 'transmission-simulator-01' && fitsTransmissionSimulator(e) ? <ModelSlot fallback={code}><TransmissionSimulatorModel /></ModelSlot> : code
       }
-      if (id.includes('balancer')) { const code = <Machine w={e.w} d={e.d} h={e.h} m={m} kind="balancer" />; return fitsWheelBalancer(e) ? <Suspense fallback={code}><WheelBalancerModel /></Suspense> : code }
-      if (id.includes('changer')) { const code = <Machine w={e.w} d={e.d} h={e.h} m={m} kind="changer" />; return fitsTireChanger(e) ? <Suspense fallback={code}><TireChangerModel /></Suspense> : code }
+      if (id.includes('balancer')) { const code = <Machine w={e.w} d={e.d} h={e.h} m={m} kind="balancer" />; return fitsWheelBalancer(e) ? <ModelSlot fallback={code}><WheelBalancerModel /></ModelSlot> : code }
+      if (id.includes('changer')) { const code = <Machine w={e.w} d={e.d} h={e.h} m={m} kind="changer" />; return fitsTireChanger(e) ? <ModelSlot fallback={code}><TireChangerModel /></ModelSlot> : code }
       if (id === DISC_BENCH_ID && disc) {
         // 디스크 런아웃 연습 장면: 바이스에 물린 허브·디스크 + 옆으로 댄 다이얼 게이지(작업대 위 짐은 치운다)
         return (
           <group>
-            <Suspense fallback={null}><ShopWorkbench w={e.w} d={e.d} h={e.h} load={null} fallback={<Workbench w={e.w} d={e.d} h={e.h} m={m} load={null} />} /></Suspense>
-            <DiscRunoutRig position={[DISC_RIG_AT.x, e.h, DISC_RIG_AT.z]} ctl={disc.ctl} disc={disc.disc} bezelDeg={disc.bezelDeg} />
+            <ModelSlot fallback={null} failed={<Workbench w={e.w} d={e.d} h={e.h} m={m} load={null} />}><ShopWorkbench w={e.w} d={e.d} h={e.h} load={null} fallback={<Workbench w={e.w} d={e.d} h={e.h} m={m} load={null} />} /></ModelSlot>
+            <DiscRunoutRig position={[DISC_RIG_AT.x, e.h, DISC_RIG_AT.z]} ctl={disc.ctl} disc={disc.disc} bezelDeg={disc.bezelDeg} open={disc.open} />
           </group>
         )
       }
@@ -225,15 +226,15 @@ function EquipmentModel({ e, m, facing, lowSpec, raised, readout, disc, backlash
         // 차동기어 백래시 연습 장면: 받침대에 물린 캐리어 + 링기어 이빨에 댄 다이얼 게이지
         return (
           <group>
-            <Suspense fallback={null}><ShopWorkbench w={e.w} d={e.d} h={e.h} load={null} fallback={<Workbench w={e.w} d={e.d} h={e.h} m={m} load={null} />} /></Suspense>
-            <BacklashRig position={[BL_RIG_AT.x, e.h, BL_RIG_AT.z]} st={backlash.st} bl={backlash.bl} bezelDeg={backlash.bezelDeg} held={backlash.held} />
+            <ModelSlot fallback={null} failed={<Workbench w={e.w} d={e.d} h={e.h} m={m} load={null} />}><ShopWorkbench w={e.w} d={e.d} h={e.h} load={null} fallback={<Workbench w={e.w} d={e.d} h={e.h} m={m} load={null} />} /></ModelSlot>
+            <BacklashRig position={[BL_RIG_AT.x, e.h, BL_RIG_AT.z]} st={backlash.st} bl={backlash.bl} bezelDeg={backlash.bezelDeg} held={backlash.held} open={backlash.open} />
           </group>
         )
       }
       {
         const load = id.includes('at-mt') || id.includes('endplay') ? 'transmission' as const : id.includes('parts') || id.includes('toe') ? 'parts' as const : null
         const code = <Workbench w={e.w} d={e.d} h={e.h} m={m} load={load} />
-        return <Suspense fallback={code}><ShopWorkbench w={e.w} d={e.d} h={e.h} load={load} fallback={code} /></Suspense>
+        return <ModelSlot fallback={code}><ShopWorkbench w={e.w} d={e.d} h={e.h} load={load} fallback={code} /></ModelSlot>
       }
     default:
       return <mesh position={[0, e.h / 2, 0]}><boxGeometry args={[e.w, e.h, e.d]} /><meshStandardMaterial color={e.color} /></mesh>
@@ -367,10 +368,10 @@ function LiftRig({ e, m, lowSpec, raised, car }: { e: SceneEquipment; m: Mats; l
   const codeCar = <StaticCar w={AVANTE_SPEC.w} d={AVANTE_SPEC.d} h={AVANTE_SPEC.h} m={m} />
   return (
     <>
-      {useModel ? <Suspense fallback={codeLift}><ScissorLiftModel onParts={onParts} /></Suspense> : codeLift}
+      {useModel ? <ModelSlot fallback={codeLift}><ScissorLiftModel onParts={onParts} /></ModelSlot> : codeLift}
       {car && (
         <group ref={carRef} position={[0, top.current + carLift, 0]}>
-          {useModel ? <Suspense fallback={codeCar}><AvanteModel /></Suspense> : codeCar}
+          {useModel ? <ModelSlot fallback={codeCar}><AvanteModel /></ModelSlot> : codeCar}
         </group>
       )}
     </>
@@ -472,7 +473,7 @@ function BrakeRig({ tester, vehicle, rig, m, selected, testerSelected, vehicleLa
         {useTesterModel ? (
           <>
             <CheckerSurround w={tester.w} d={tester.d} m={m} />
-            <Suspense fallback={codeTester}><BrakeTesterModel onParts={onTesterParts} /></Suspense>
+            <ModelSlot fallback={codeTester}><BrakeTesterModel onParts={onTesterParts} /></ModelSlot>
           </>
         ) : codeTester}
         {testerSelected && <FootprintFrame w={tester.w} d={tester.d} color="#ff9800" />}
@@ -486,9 +487,9 @@ function BrakeRig({ tester, vehicle, rig, m, selected, testerSelected, vehicleLa
         <group rotation-y={theta}>
           <group ref={bodyRef}>
           {useModel ? (
-            <Suspense fallback={codeCar}>
+            <ModelSlot fallback={codeCar}>
               <group onClick={tapVehicle}><TestCarModel highlight={selected} onWheels={onModelWheels} brakeLights={rig.braking} /></group>
-            </Suspense>
+            </ModelSlot>
           ) : codeCar}
           </group>
         </group>
@@ -999,7 +1000,7 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
       {first && !camBusy && onAim && <AimProbe layout={layout} onAim={onAim} />}
       <OrbitControls makeDefault enabled={!camBusy && !first} enablePan={false} minDistance={orbit.minDistance} maxDistance={orbit.maxDistance} minPolarAngle={orbit.minPolar} maxPolarAngle={orbit.maxPolar} />
       {/* 품질 높음: 구석 그늘(AO)·색 보정·가장자리 어둡게. 태블릿(품질 낮음)은 끈다 */}
-      {tier.postEffects && <Suspense fallback={null}><Effects /></Suspense>}
+      {tier.postEffects && <ModelSlot fallback={null}><Effects /></ModelSlot>}
     </Canvas>
   )
 }

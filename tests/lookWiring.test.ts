@@ -55,7 +55,7 @@ describe('태블릿 묶음 보호', () => {
   test('화면 효과는 품질 높음에서만 따로 불러온다', () => {
     const scene = read('src/scene/LabScene.tsx')
     expect(scene).toMatch(/const Effects = lazy\(\(\) => import\('\.\/Effects'\)\)/)
-    expect(scene).toMatch(/\{tier\.postEffects && <Suspense fallback=\{null\}><Effects \/><\/Suspense>\}/)
+    expect(scene).toMatch(/\{tier\.postEffects && <ModelSlot fallback=\{null\}><Effects \/><\/ModelSlot>\}/)
   })
   test('화면 효과 순서: 구석 그늘 → 빛 번짐 → 색 보정 곡선 → 계단 줄이기 → 가장자리', () => {
     const fx = read('src/scene/Effects.tsx')

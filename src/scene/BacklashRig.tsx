@@ -2,9 +2,10 @@
 // 게이지 측정축을 링기어 맨 위 이빨 면에 접선 방향(이면에 직각)으로 대고 미리 눌림(preload)만큼 맞춰 둔다.
 // 링기어를 밀면(push) 이 사이 틈만큼 움직여 바늘이 오가고, 피니언을 잡지 않으면 기어가 같이 돈다(backlash.ts).
 // 연습 전용 — 과제 판정·기록과 무관, 값은 연습용(실측 아님).
-import { useGLTF } from '@react-three/drei'
+import { Html, useGLTF } from '@react-three/drei'
+import { ModelSlot } from './ModelSlot'
 import { useFrame } from '@react-three/fiber'
-import { Suspense, useLayoutEffect, useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { backlashTravel, stepBacklash, type BacklashCase, type BacklashState } from './backlash'
 import { DialGaugeModel, DIAL_GAUGE_B_URL } from './models/DialGaugeModel'
@@ -91,10 +92,10 @@ function Rig({ st, bl, bezelDeg, held }: { st: React.MutableRefObject<BacklashSt
   )
 }
 
-export function BacklashRig({ position, st, bl, bezelDeg, held }: { position: [number, number, number]; st: React.MutableRefObject<BacklashState>; bl: BacklashCase; bezelDeg: number; held: boolean }) {
+export function BacklashRig({ position, st, bl, bezelDeg, held, open }: { position: [number, number, number]; st: React.MutableRefObject<BacklashState>; bl: BacklashCase; bezelDeg: number; held: boolean; open: boolean }) {
   return (
     <group position={position}>
-      <Suspense fallback={null}><Rig st={st} bl={bl} bezelDeg={bezelDeg} held={held} /></Suspense>
+      <ModelSlot fallback={null} failed={open ? <Html position={[0, 0.3, 0]} center style={{ pointerEvents: 'none' }}><div className="label3d">연습 장비를 아직 받지 못했어요</div></Html> : null}><Rig st={st} bl={bl} bezelDeg={bezelDeg} held={held} /></ModelSlot>
     </group>
   )
 }

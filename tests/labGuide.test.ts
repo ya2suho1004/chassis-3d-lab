@@ -44,10 +44,10 @@ describe('loadBadge — 준비 화면을 20초에 닫은 뒤의 표시(A4)', () 
   it('닫힌 뒤에도 받는 중이면 진행률', () => {
     expect(loadBadge({ loadedOnce: true, active: true, progress: 62.4, errorCount: 0 })).toBe('3D 자료를 아직 받는 중… 62%')
   })
-  it('받기에 실패했으면 할 일을 안내', () => {
+  it('받기에 실패했으면 간단한 모양으로 보인다고 알리고, 과제를 이어 하게 한다', () => {
     const t = loadBadge({ loadedOnce: true, active: false, progress: 90, errorCount: 2 })!
-    expect(t).toContain('받지 못했습니다')
-    expect(t).toContain('품질 낮음')
+    expect(t).toContain('간단한 모양')
+    expect(t).toContain('과제는 그대로')
   })
   it('다 받았으면 표시 없음', () => {
     expect(loadBadge({ loadedOnce: true, active: false, progress: 100, errorCount: 0 })).toBeNull()

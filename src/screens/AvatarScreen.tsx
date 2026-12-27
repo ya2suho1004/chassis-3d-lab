@@ -1,13 +1,15 @@
 // 캐릭터 만들기 화면(설계 docs/superpowers/specs/2026-11-03-character-creation-design.md)
 // 왼쪽 3D 미리보기(서 있기 동작, 끌어서 돌리기) + 오른쪽 선택(체형·머리 모양·색·닉네임). 실습복은 고정.
 // 결과는 부모가 이 기기에만 저장한다(비기록이면 저장하지 않음). 연구 기록·서버·AI와 무관하다.
-import { Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { BODIES, EYES, HAIR_COLORS, HAIR_STYLES, NICK_BACK, NICK_FRONT, SKINS, nicknameOf, randomNickname, type AvatarProfile, type Choice } from '../app/avatar'
 import { Icon } from './Icon'
 import { CHARACTER_LAYER, CharacterModel, STUDENT_HEIGHT, STUDENT_OUTFIT } from '../scene/models/CharacterModel'
 import { ToneSetup } from '../scene/look/ToneSetup'
+import { ModelSlot } from '../scene/ModelSlot'
+import { SceneGuard } from './SceneGuard'
 
 /** 사람은 레이어 2에만 그려진다(CharacterModel) — 미리보기 카메라도 레이어 2를 켠다 */
 function SeeCharacters() {
@@ -53,20 +55,22 @@ export function AvatarScreen({ initial, editing = false, saveNote, onDone, onCan
         <p className="av-nick" aria-live="polite">{nicknameOf(p)}</p>
         <section className="av-preview" aria-label="캐릭터 미리보기(끌어서 돌리기)">
           {/* 키 1.45 m가 세로 시야의 약 88%를 채우는 거리(예전 1.72 m·3.7 m와 같은 비율), 가운데를 조금 위에서 본다 */}
+          <SceneGuard note="미리보기만 안 보여요. 그대로 시작해도 돼요.">
           <Canvas camera={{ position: [0, 0.85, 3.1], fov: 30 }} dpr={[1, 2]}>
             <SeeCharacters />
             <ToneSetup />
             <color attach="background" args={['#f6e7d2']} />
             <hemisphereLight args={['#ffffff', '#8aa39a', 1.3]} />
             <directionalLight position={[2, 4, 3]} intensity={1.6} />
-            <Suspense fallback={null}>
+            <ModelSlot key={look.body} fallback={null}>
               <group rotation-y={Math.PI}>
                 <CharacterModel action="Idle" outfit={STUDENT_OUTFIT} look={look} />
               </group>
-            </Suspense>
+            </ModelSlot>
             <mesh rotation-x={-Math.PI / 2}><circleGeometry args={[0.7, 40]} /><meshStandardMaterial color="#2e8b57" /></mesh>
             <OrbitControls target={[0, STUDENT_HEIGHT / 2, 0]} enablePan={false} enableZoom={false} minPolarAngle={Math.PI / 2.6} maxPolarAngle={Math.PI / 1.9} />
           </Canvas>
+          </SceneGuard>
         </section>
         <p className="small">미리보기를 손가락으로 끌면 캐릭터가 돌아갑니다.</p>
         </div>

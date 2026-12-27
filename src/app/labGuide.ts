@@ -30,6 +30,6 @@ export function chatTaskId(task: ApprovedTask, run: TaskRun | null): 'min-turnin
 export function loadBadge(s: { loadedOnce: boolean; active: boolean; progress: number; errorCount: number }): string | null {
   if (!s.loadedOnce) return null
   if (s.active) return `3D 자료를 아직 받는 중… ${Math.round(s.progress)}%`
-  if (s.errorCount > 0) return '3D 자료 일부를 받지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침하거나, 메뉴(☰)에서 품질 낮음을 켜 보세요.'
+  if (s.errorCount > 0) return '3D 자료 일부를 받지 못해 간단한 모양으로 보여요. 과제는 그대로 할 수 있어요.'
   return null
 }
