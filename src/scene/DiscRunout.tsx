@@ -124,10 +124,10 @@ export function freeRectAround(w: number, h: number, panel: { left: number; top:
  * 카메라 거리(dist, m)와 화면 밀기(offX·offY, px — camera.setViewOffset 값)를 정한다.
  * 빈 곳이 화면 폭 전체이면 가로 화면은 눈금판을 xFrac 자리(왼쪽에 측정 대상이 보이게), 세로 화면은 가운데에 둔다.
  */
-export function practiceFraming(w: number, h: number, free: FreeRect, fovDeg = 40, xFrac = 0.6) {
+export function practiceFraming(w: number, h: number, free: FreeRect, fovDeg = 40, xFrac = 0.6, diam = DIAL_DIAM) {
   const fw = Math.max(120, free.x1 - free.x0), fh = Math.max(120, free.y1 - free.y0)
   const dialPx = Math.min(0.8 * fh, 0.6 * fw, 300)
-  const dist = (DIAL_DIAM * h) / (2 * Math.tan((fovDeg * Math.PI) / 360) * dialPx)
+  const dist = (diam * h) / (2 * Math.tan((fovDeg * Math.PI) / 360) * dialPx)
   const yTarget = free.y0 + fh / 2
   const xTarget = fw < w * 0.9 ? free.x0 + fw / 2 : w > h ? w * xFrac : w / 2
   return { dist, dialPx, offX: w / 2 - xTarget, offY: h / 2 - yTarget }
@@ -138,7 +138,7 @@ export function practiceFraming(w: number, h: number, free: FreeRect, fovDeg = 4
  * 거리와 화면 속 자리는 practiceFraming으로 화면 크기·연습 판 높이에 맞춘다(폰 세로·가로에서도 눈금판이 판에 가리지 않게). 끝나면 원래대로.
  * 기본 back은 디스크 런아웃: 서쪽 조금 위·남쪽에서(디스크가 왼쪽에 함께 보이게)
  */
-export function DiscCamera({ gaugeWorld, back = [-0.24, 0.065, 0.105], xFrac = 0.6 }: { gaugeWorld: THREE.Vector3; back?: V3; xFrac?: number }) {
+export function DiscCamera({ gaugeWorld, back = [-0.24, 0.065, 0.105], xFrac = 0.6, diam = DIAL_DIAM }: { gaugeWorld: THREE.Vector3; back?: V3; xFrac?: number; diam?: number }) {
   const { camera, controls, size } = useThree() as unknown as { camera: THREE.PerspectiveCamera; controls: { target: THREE.Vector3; update: () => void } | null; size: { width: number; height: number } }
   const look = useRef(new THREE.Vector3())
   const panel = useRef<{ left: number; top: number } | null>(null)
@@ -162,7 +162,7 @@ export function DiscCamera({ gaugeWorld, back = [-0.24, 0.065, 0.105], xFrac = 0
     since.current += dt
     if (since.current > 0.3) { since.current = 0; panel.current = document.querySelector('.g-practice')?.getBoundingClientRect() ?? null }
     const { width: w, height: h } = size
-    const f = practiceFraming(w, h, freeRectAround(w, h, panel.current), 40, xFrac)
+    const f = practiceFraming(w, h, freeRectAround(w, h, panel.current), 40, xFrac, diam)
     const view = camera.view
     if (!view || Math.abs(view.offsetX - f.offX) > 0.5 || Math.abs(view.offsetY - f.offY) > 0.5 || view.fullWidth !== w || view.fullHeight !== h) camera.setViewOffset(w, h, f.offX, f.offY, w, h)
     const goal = new THREE.Vector3(...back).normalize().multiplyScalar(f.dist).add(gaugeWorld)

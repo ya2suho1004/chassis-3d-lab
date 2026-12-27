@@ -25,7 +25,7 @@ describe('품질 낮음의 부담 기준', () => {
     expect(sum(baked.map((m) => m.buf.length))).toBeLessThanOrEqual(LIMIT.bakedModelBytes)
   })
   it('사람·다이얼 게이지·연습 장치에는 그림을 넣지 않는다(계측부는 그대로 둔다)', () => {
-    for (const m of models.filter((x) => /^(character|dial-gauge|disc-fixture|diff-carrier)/.test(x.f))) expect(m.images, m.f).toHaveLength(0)
+    for (const m of models.filter((x) => /^(character|dial-gauge|disc-fixture|diff-carrier|mt-endplay|tone-wheel)/.test(x.f))) expect(m.images, m.f).toHaveLength(0)
   })
   it('함께 쓰는 무늬는 webp 셋뿐이고 합이 0.12 MB 이하다', () => {
     expect(textures.map((t) => t.f).sort()).toEqual(['checker-detail.webp', 'floor-detail.webp', 'wall-detail.webp'])
