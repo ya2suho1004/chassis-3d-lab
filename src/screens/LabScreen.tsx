@@ -415,6 +415,18 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
   useEffect(() => { if (nodding) nodBtnRef.current?.focus({ preventScroll: true }) }, [nodding])
 
   const gameUi = uiStyle === 'game' && displayMode === 'threeD' && !reviewOpen
+  // 게임 화면과 기본 화면·도식을 오가면 3D 장면이 새로 만들어지고 학생은 시작점(교관 옆)으로 돌아간다. 앞 장면에서 카메라를 쥐던 상태(교관 대화·가까이 보기·연습)를
+  // 바뀌는 순간 모두 푼다. 남으면 새 장면이 뜨자마자 그 카메라가 켜져 학생이 숨고, 닫은 뒤 벽을 비춘다. 효과로 풀면 새 장면이 옛 상태로 한 번 만들어지므로 그리는 중에 푼다
+  const [sceneUi, setSceneUi] = useState(gameUi)
+  if (sceneUi !== gameUi) {
+    setSceneUi(gameUi)
+    setNpcOpen(false)
+    setTalkOnArrive(false)
+    setCloseUp(false)
+    setTtSide(null)
+    setDiscOpen(false)
+    setBlOpen(false)
+  }
   // 소리는 소리 버튼이 있는 게임 화면(3D)에서만 난다. 기본 화면·도식 모드로 가면 끄고, 돌아와도 꺼진 채로 둔다(설계 2026-11-12 §4.7)
   useEffect(() => { if (!gameUi && soundOn) onSoundChange(false) }, [gameUi, soundOn, onSoundChange])
   if (gameUi) {
