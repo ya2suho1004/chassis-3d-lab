@@ -127,8 +127,8 @@ export interface BacklashPractice { st: React.MutableRefObject<BacklashState>; b
 export const BACKLASH_BENCH_ID = 'parts-bench-01/차동'
 /** 작업대 가운데 기준 연습 장면 자리(링기어가 학생 쪽 모서리 가까이, 게이지 받침이 남쪽) */
 const BL_RIG_AT = { x: -0.12, z: -0.05 }
-/** 백래시 가까이 보기: 눈금판 서쪽 조금 위에서(링기어 맨 위 이빨이 눈금판 왼쪽에 함께 보이게) */
-const BL_CAM_BACK = [-0.19, 0.057, 0.03] as const
+/** 백래시 가까이 보기: 눈금판 서쪽 조금 위에서(게이지가 닿은 링기어 이빨이 눈금판 왼쪽에 함께 보이게) */
+const BL_CAM_BACK = [-0.19, 0.057, -0.012] as const
 
 /** 학생 아바타: 블렌더 캐릭터(걷기·서 있기, 가는 방향으로 돎). 불러오는 중에는 코드 모델 */
 /** size: 그림자 지름(m) — 몸 폭(팔 포함)의 약 1.5배. 학생 0.62 m → 0.95, 교관 0.69 m → 1.05 */
