@@ -3,11 +3,13 @@
 # 사진 29·30(작업대 위 차동기어 캐리어, 링기어에 다이얼 게이지)의 일반적인 모양이다. 실측 아님, 상표·글자 없음.
 # 노드: DiffCarrier(뿌리 = 작업대 윗면) > Stand, Housing, RingGear(링기어 + 차동 케이스, 원점 = 링기어 축, 지역 X축으로 돈다),
 #       Pinion(구동 피니언 + 컴패니언 플랜지, 원점 = 피니언 축, 지역 Y축으로 돈다),
-#       MeasurePoint(맨 위 이빨의 −Y쪽 이면, 바깥 끝 3 mm 안쪽) — 다이얼 게이지 접촉점을 여기에 맞춘다,
+#       MeasurePoint(잴 이빨의 −Y쪽 이면, 바깥 끝(힐) 2.5 mm 안쪽) — 다이얼 게이지 접촉점을 여기에 맞춘다,
 #       FlangePoint(컴패니언 플랜지 가운데) — 앱이 '피니언 잡기' 공구를 여기에 그린다.
+# 이빨은 실제 링기어처럼 비스듬히 휜다(스파이럴). 곧은 이빨이면 이면에 직각으로 댄 게이지 막대가 옆 이빨을 뚫는다(2026-12-28 고침, D65).
+# 잴 이빨은 이면이 수평으로 −Y를 보는 자리에 둔다 → 막대가 수평으로 들어와 옆 이빨을 지나지 않고 링기어 바깥으로 빠진다.
 # Blender 좌표: Z 위, 링기어 축 = X(이빨이 −X를 본다), 피니언 축 = Y(+Y쪽이 컴패니언 플랜지). 길이 m.
 import bpy, bmesh, math, os, sys
-from mathutils import Vector, Matrix
+from mathutils import Vector, Matrix, Quaternion, Euler
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = argv[0] if argv else 'diff-carrier.glb'
@@ -24,11 +26,43 @@ RING_HALF = 0.011      # 링기어 몸통 두께의 절반(x)
 TEETH = 41
 TOOTH_H = 0.013        # 이빨 높이(−X로 나온 길이)
 TOOTH_L = 0.026        # 이빨 길이(반지름 방향)
-TOOTH_W = (0.0078, 0.0060)   # 이빨 폭(바깥 끝, 안쪽 끝)
-CONTACT_IN = 0.003     # 측정 위치: 이빨 바깥 끝에서 3 mm 안쪽
-AXIS_Z = 0.433 - R_O   # 링기어 축 높이 → 측정 위치 높이 0.43 m(dial-gauge-b.glb 측정축 높이와 같다)
+TOOTH_W = (0.0076, 0.0072)   # 이뿌리 폭(바깥 끝, 안쪽 끝), 이빨 방향에 직각으로 잰 값
+SPIRAL = (math.radians(35), math.radians(20))   # 이빨이 반지름 방향에서 기운 각도(바깥 끝, 안쪽 끝)
+PRESSURE = math.radians(12.5)  # 이면이 이 끝 쪽으로 기운 각도(압력각)
+TOOTH_R = [0.079, 0.084, 0.089, 0.094, 0.0985, 0.101, 0.104, 0.105]   # 휜 이빨을 나누는 반지름(측정 위치 0.1025가 한 칸 가운데)
+CONTACT_F = 0.7        # 측정 위치: 이뿌리에서 이 끝까지의 70 %(막대가 옆 이빨을 여유 있게 지나간다)
+MEASURE_Z = 0.43       # 측정 위치 높이(dial-gauge-b.glb 측정축 높이와 같다)
+
+def spiral_at(r):
+    return SPIRAL[1] + (SPIRAL[0] - SPIRAL[1]) * (r - (R_O - TOOTH_L)) / TOOTH_L
+
+def lean(r, n=60):
+    # 이빨 가운데 줄이 안쪽 끝에서 r까지 가며 돈 각도(바깥으로 갈수록 게이지 반대쪽으로 눕는다)
+    r0 = R_O - TOOTH_L; h = (r - r0) / n
+    return -sum(math.tan(spiral_at(r0 + (i + 0.5) * h)) / (r0 + (i + 0.5) * h) * h for i in range(n))
+
+def flank(a0, r, x, side):
+    # 이빨 옆면의 점(링기어 축 기준 x, y, z). a0 = 안쪽 끝 가운데 각도(+Y부터), side = +1(게이지 쪽)·−1
+    w = TOOTH_W[1] / 2 + (TOOTH_W[0] - TOOTH_W[1]) / 2 * (r - (R_O - TOOTH_L)) / TOOTH_L - (-RING_HALF - x) * math.tan(PRESSURE)
+    a = a0 + lean(r) + side * w / math.cos(spiral_at(r)) / r
+    return Vector((x, r * math.cos(a), r * math.sin(a)))
+
+def contact_on(a0):
+    # 측정 위치와 그 자리의 바깥 방향(법선): 모델의 납작한 한 칸(0.101~0.104)에서 잰다
+    x0, x1 = -RING_HALF, -RING_HALF - TOOTH_H
+    p = [flank(a0, r, x, 1) for r in (0.101, 0.104) for x in (x0, x1)]
+    n = (p[3] - p[0]).cross(p[2] - p[1]).normalized()
+    mid = ((p[0] + p[2]) * (1 - CONTACT_F) + (p[1] + p[3]) * CONTACT_F) / 2
+    return mid, (n if n.dot(Vector((0, -mid.z, mid.y))) > 0 else -n)
+
+# 잴 이빨: 법선이 수평(z 성분 0)으로 −Y를 보게 돌려 놓는다
+_, n_ = contact_on(math.pi / 2)
+A0 = math.pi / 2 + (math.pi - math.atan2(n_.z, n_.y))
+CONTACT, NORMAL = contact_on(A0)
+AXIS_Z = MEASURE_Z - CONTACT.z   # 링기어 축 높이
 PIN_X, PIN_Z = -0.052, AXIS_Z - 0.018   # 피니언 축(하이포이드처럼 조금 아래)
 PIN_Y0 = 0.090         # 피니언 머리(이빨) 가운데 y
+PIN_LEAN = math.radians(24)   # 피니언 이빨이 축에서 기운 각도
 FLANGE_Y = 0.125       # 캐리어 플랜지 면 y
 COMP_Y = 0.285         # 컴패니언 플랜지 y
 
@@ -103,19 +137,29 @@ def ring_x(mat, r_out, r_in, x0, x1, segs=96):
     for p in ob.data.polygons: p.use_smooth = abs(p.normal.x) < 0.5
     return ob
 
-def tooth(phi):
-    # 링기어 이빨 하나(−X 면에 붙은 쐐기, 바깥이 넓다). phi = YZ 평면에서 +Y부터 잰 각도
-    c, s = math.cos(phi), math.sin(phi)
-    def at(r, t, x):  # 반지름 r, 접선 방향 t, x
-        return (x, r * c - t * s, AXIS_Z + r * s + t * c)
+def tooth(a0):
+    # 링기어 이빨 하나(−X 면에 붙어 비스듬히 휜 이빨). 옆면·이 끝은 길이 방향으로 부드럽게, 모서리는 또렷하게(점을 따로 둔다)
     x0, x1 = -RING_HALF + 0.001, -RING_HALF - TOOTH_H
-    ri, ro = R_O - TOOTH_L, R_O
-    wo, wi = TOOTH_W[0] / 2, TOOTH_W[1] / 2
-    top = 0.65   # 이 끝(−X쪽)은 조금 좁다
-    vs = [at(ri, -wi, x0), at(ri, wi, x0), at(ro, wo, x0), at(ro, -wo, x0),
-          at(ri, -wi * top, x1), at(ri, wi * top, x1), at(ro, wo * top, x1), at(ro, -wo * top, x1)]
-    fs = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
-    return mesh_from('tooth', vs, fs, 'GearSteel')
+    vs, fs, n = [], [], len(TOOTH_R)
+    def strip(p, q):   # 두 줄(p, q)을 잇는 띠
+        o = len(vs); vs.extend(p + q)
+        fs.extend((o + i, o + i + 1, o + n + i + 1, o + n + i) for i in range(n - 1))
+    up = Vector((0, 0, AXIS_Z))
+    g0, g1, b0, b1 = ([flank(a0, r, x, sd) + up for r in TOOTH_R] for sd, x in ((1, x0), (1, x1), (-1, x0), (-1, x1)))
+    strip(g1, g0); strip(b0, b1); strip(b1, g1)
+    for i, flip in ((0, False), (-1, True)):   # 안쪽·바깥쪽 끝
+        o = len(vs); vs.extend([g0[i], g1[i], b1[i], b0[i]]); f = (o, o + 1, o + 2, o + 3); fs.append(f[::-1] if flip else f)
+    ob = mesh_from('tooth', vs, fs, 'GearSteel', smooth=True)
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    c = sum((v.co for v in bm.verts), Vector()) / len(bm.verts)
+    bm.faces.ensure_lookup_table()
+    for f in bm.faces:   # 면이 이빨 바깥을 보게(휜 정도가 작아 가운데 기준으로 충분하다: 각 칸의 가운데와 견준다)
+        r = Vector((0, f.calc_center_median().y, f.calc_center_median().z - AXIS_Z)).length
+        a = a0 + lean(min(max(r, R_O - TOOTH_L), R_O)); m = Vector(((x0 + x1) / 2, r * math.cos(a), r * math.sin(a) + AXIS_Z))
+        if abs(r - R_O) < 1e-5 or abs(r - (R_O - TOOTH_L)) < 1e-5: m = c
+        if f.normal.dot(f.calc_center_median() - m) < 0: f.normal_flip()
+    bm.to_mesh(ob.data); bm.free()
+    return ob
 
 def join(objs, name):
     bpy.ops.object.select_all(action='DESELECT')
@@ -132,7 +176,7 @@ def set_origin(ob, point):
     ob.location = Vector(point)
 
 # ---------------- 링기어 + 차동 케이스(도는 부분) ----------------
-teeth = [tooth(math.pi / 2 + 2 * math.pi * k / TEETH) for k in range(TEETH)]   # k=0 이빨이 맨 위
+teeth = [tooth(A0 + 2 * math.pi * k / TEETH) for k in range(TEETH)]   # k=0이 잴 이빨
 bolts = []
 for k in range(10):
     a = 2 * math.pi * (k + 0.5) / 10
@@ -154,7 +198,8 @@ pin_teeth = []
 for k in range(10):
     a = 2 * math.pi * k / 10
     t = box('GearSteel', (0.008, 0.034, 0.010), (PIN_X + 0.024 * math.cos(a), PIN_Y0, PIN_Z + 0.024 * math.sin(a)))
-    t.rotation_euler = (0, -a, 0)   # 상자 x(두께)를 반지름 방향으로
+    t.rotation_mode = 'QUATERNION'   # 상자 x(두께)를 반지름 방향으로 돌리고, 링기어 이빨처럼 비스듬히 기울인다
+    t.rotation_quaternion = Quaternion((math.cos(a), 0, math.sin(a)), PIN_LEAN) @ Euler((0, -a, 0)).to_quaternion()
     bpy.context.view_layer.objects.active = t
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
     pin_teeth.append(t)
@@ -201,9 +246,7 @@ stand = join([
 ], 'Stand')
 
 measure = bpy.data.objects.new('MeasurePoint', None); scene.collection.objects.link(measure)
-r_c = R_O - CONTACT_IN
-w_c = TOOTH_W[1] + (TOOTH_W[0] - TOOTH_W[1]) * (r_c - (R_O - TOOTH_L)) / TOOTH_L
-measure.location = (-RING_HALF - TOOTH_H / 2, -w_c / 2 * (1 + 0.65) / 2, AXIS_Z + r_c)   # 이면 가운데 높이(이 끝 쪽 좁아짐 평균)
+measure.location = CONTACT + Vector((0, 0, AXIS_Z))
 flange_pt = bpy.data.objects.new('FlangePoint', None); scene.collection.objects.link(flange_pt)
 flange_pt.location = (PIN_X, COMP_Y, PIN_Z)
 
@@ -220,7 +263,9 @@ print('TRIS', tris)
 bpy.context.view_layer.update()
 print('MEASURE %.4f %.4f %.4f' % tuple(measure.matrix_world.translation))
 print('FLANGE %.4f %.4f %.4f' % tuple(flange_pt.matrix_world.translation))
-print('AXIS_Z %.4f R_C %.4f' % (AXIS_Z, r_c))
+print('AXIS_Z %.4f R_C %.4f' % (AXIS_Z, math.hypot(CONTACT.y, CONTACT.z)))
+print('NORMAL %.4f %.4f %.4f' % tuple(NORMAL))
+print('ARM %.5f YAW_FROM_Y %.3f deg' % (CONTACT.z * -NORMAL.y, math.degrees(math.atan2(-NORMAL.x, -NORMAL.y))))
 bpy.ops.object.select_all(action='DESELECT')
 for o in scene.objects: o.select_set(True)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_apply=True, export_yup=True,
@@ -244,7 +289,7 @@ if PREVIEW:
     scene.render.engine = 'BLENDER_EEVEE'
     scene.render.resolution_x, scene.render.resolution_y = 900, 700
     base_, ext = os.path.splitext(PREVIEW)
-    for tag, loc, tgt in [('front34', (-0.75, -0.55, 0.6), (0.0, 0.05, 0.3)), ('teeth', (-0.55, 0.0, 0.42), (0.0, 0.0, 0.33)), ('top', (-0.25, -0.3, 0.75), (0.0, 0.0, 0.40))]:
+    for tag, loc, tgt in [('front34', (-0.75, -0.55, 0.6), (0.0, 0.05, 0.3)), ('teeth', (-0.55, 0.0, 0.42), (0.0, 0.0, 0.33)), ('top', (-0.25, -0.3, 0.75), (0.0, 0.0, 0.40)), ('heel', (-0.28, -0.10, 0.47), (0.0, -0.04, 0.40))]:
         cam.location = loc
         d = Vector(tgt) - Vector(loc)
         cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()

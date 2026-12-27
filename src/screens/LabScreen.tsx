@@ -558,7 +558,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
             {blOpen && (
               <div className="g-practice" role="dialog" aria-label="차동기어 백래시 연습">
                 <div className="g-practice-head"><b>차동기어 백래시 연습</b><span className="small">기록 없음 · 연습용 값(실측 아님)</span><button className="g-x" aria-label="연습 닫기" onClick={() => { blSt.current.push = 0; setBlOpen(false) }}>✕</button></div>
-                <p className="small">게이지는 링기어 이빨 면에 직각으로 대 두었어요. 링기어를 한쪽 끝까지 밀었다가 반대쪽 끝까지 밀어, 바늘이 오간 폭(백래시)을 적어요. 1눈금 = 0.01 mm.</p>
+                <p className="small">게이지는 링기어 이빨의 바깥쪽 끝에, 이빨 면과 직각으로 대 두었어요. 링기어를 한쪽 끝까지 밀었다가 반대쪽 끝까지 밀어, 바늘이 오간 폭(백래시)을 적어요. 1눈금 = 0.01 mm.</p>
                 <p className="g-spec">규정값(정비 한계): 백래시 {fmtMm(spec.backlashMaxMm)} mm 이하 · {PRACTICE_SPEC_SOURCE}</p>
                 <div className="g-practice-row">
                   <button {...pushHold(-1)}>◀ 누르는 동안 밀기</button>
