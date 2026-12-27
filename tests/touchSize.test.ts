@@ -37,4 +37,7 @@ describe('학생 화면의 누르기 크기', () => {
   test('기본 화면의 이동 단추를 장비 이름표가 덮지 않는다', () => {
     expect(css).toMatch(/\.canvaswrap > div:not\(\.quicknav\):not\(\.hud\) \{ isolation:isolate; \}/)
   })
+  test('"이동 필요" 단추의 글자는 흰색이다 — button.far의 회색이 갈색 바탕 위에서 읽히지 않았다', () => {
+    expect(rules.find((r) => r.sel === '.game.wa .g-act.far')?.body).toMatch(/(^|[;\s])color:#fff;/)
+  })
 })

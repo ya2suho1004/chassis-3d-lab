@@ -470,7 +470,7 @@ main.wa.screen::before { content:""; position:fixed; inset:0; z-index:-1; backgr
 .game.wa .g-quest-btns button { background:var(--wa-paper); color:var(--wa-ink); border:2px solid var(--wa-line); }
 /* 흰 글자 대비 4.5:1 이상(독립 검토 4번 — 폰에서 16px라 큰 글자 기준 적용 안 됨): #a9520f 5.38, #8f4a10 6.66, #7d6d5c 4.98, #6a5c4d 6.46 */
 .game.wa .g-act { background:linear-gradient(180deg,#a9520f,#8f4a10); border-color:#fff; }
-.game.wa .g-act.far { background:linear-gradient(180deg,#7d6d5c,#6a5c4d); }
+.game.wa .g-act.far { background:linear-gradient(180deg,#7d6d5c,#6a5c4d); color:#fff; } /* button.far의 회색 글자를 이긴다 */
 .game.wa .g-bubble { background:var(--wa-cream); border:2px solid var(--wa-line); box-shadow:0 4px 0 var(--wa-line); color:var(--wa-ink); }
 .game.wa .g-bubble::after { border-top-color:var(--wa-cream); }
 .game.wa .g-name { background:var(--wa-brown); }
