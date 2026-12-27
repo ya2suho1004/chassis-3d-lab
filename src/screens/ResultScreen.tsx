@@ -140,31 +140,31 @@ export function ResultScreen({ sound, session, run, completionStatus, envelope, 
 
   return (
     <main className="screen result wa">
-      <h1>{nickname ? `${nickname}의 ` : ''}수행 결과 — {completionStatus === 'completed' ? 'NPC 검사 통과' : '중단'}</h1>
+      <h1>{nickname ? `${nickname}의 ` : ''}수행 결과 — {completionStatus === 'completed' ? '교관 검사 통과' : '중단'}</h1>
       <WorkLog run={run} passed={isRequestPassed(completionStatus, payload)} nickname={nickname} sound={sound} />
       {noRecord
-        ? <p className="record-line">기록: <b>기록 없이 한 수행</b> — 이 기기에 저장하거나 보내지 않았습니다</p>
+        ? <p className="record-line">기록: <b>기록 없이 한 수행</b> — 이 기기에 저장하거나 보내지 않았어요</p>
         : sendLine
           ? <p className="record-line"><span className="send-line" role="status">{sendLine}</span></p>
           : savedHere ? <p className="record-line">기록을 이 기기에 저장했어요.</p> : null}
       {unsaved && (
         <div className="card" role="alert">
-          <p className="error">이 기기에 확정 기록을 저장하지 못했습니다 ({retryError ?? saveError}). 먼저 ‘다시 저장’을 눌러 보세요. 같은 수행 번호·같은 내용으로 다시 저장합니다.</p>
+          <p className="error">이 기기에 기록을 저장하지 못했어요 ({retryError ?? saveError}). 먼저 ‘다시 저장’을 눌러 보세요. 같은 내용으로 다시 저장해요.</p>
           <div className="row">
             {onRetrySave && <button className="primary" onClick={() => void retry()} disabled={retrying}>{retrying ? '저장 중…' : '다시 저장'}</button>}
             {frozenPayload && <button onClick={downloadRecord}>기록 파일 내려받기</button>}
           </div>
-          <p className="small">{frozenPayload ? '계속 안 되면 기록 파일을 내려받아 선생님께 전달하세요.' : '계속 안 되면 선생님께 알려 주세요.'} 손실 방지를 보장하지는 않습니다.</p>
+          <p className="small">{frozenPayload ? '계속 안 되면 기록 파일을 내려받아 선생님께 전달하세요.' : '계속 안 되면 선생님께 알려 주세요.'} 손실 방지를 보장하지는 않아요.</p>
         </div>
       )}
       <section className="card" aria-label="내 답">
         <h2>판독·계산·판정</h2>
         <ul>
-          {notes.withheld ? <li>{ANSWER_TABLE_WITHHELD_LINE}</li> : <><li>최초 판정 정오: {sum.judgmentCorrect === null ? '미응답' : sum.judgmentCorrect ? '정답' : '오답'} / 최종: {sum.finalJudgmentCorrect === null ? '미응답' : sum.finalJudgmentCorrect ? '정답' : '오답'}</li>
-          <li>최초 정답 {sum.firstCorrectCount}/{sum.requiredCount}, 최종 정답 {sum.finalCorrectCount}/{sum.requiredCount}, 미응답 {sum.unansweredFirstCount}</li></>}
+          {notes.withheld ? <li>{ANSWER_TABLE_WITHHELD_LINE}</li> : <><li>처음 판정 정오: {sum.judgmentCorrect === null ? '미응답' : sum.judgmentCorrect ? '정답' : '오답'} / 최종: {sum.finalJudgmentCorrect === null ? '미응답' : sum.finalJudgmentCorrect ? '정답' : '오답'}</li>
+          <li>처음 정답 {sum.firstCorrectCount}/{sum.requiredCount}, 최종 정답 {sum.finalCorrectCount}/{sum.requiredCount}, 미응답 {sum.unansweredFirstCount}</li></>}
         </ul>
         <table className="sheet small">
-          <thead><tr><th>항목</th><th>최초 답</th><th>최종 답</th></tr></thead>
+          <thead><tr><th>항목</th><th>처음 답</th><th>최종 답</th></tr></thead>
           <tbody>
             {sum.measurementInputs.map((i) => <tr key={i.itemId}><td>{itemLabel(i.itemId)}</td><td>{answerCellText(i.firstInput, i.firstCorrect, notes.withheld)}</td><td>{answerCellText(i.finalInput, i.finalCorrect, notes.withheld)}</td></tr>)}
             {sum.calculationAnswers.map((i) => <tr key={i.itemId}><td>{itemLabel(i.itemId)}</td><td>{answerCellText(i.firstInput, i.firstCorrect, notes.withheld)}</td><td>{answerCellText(i.finalInput, i.finalCorrect, notes.withheld)}</td></tr>)}
@@ -172,7 +172,7 @@ export function ResultScreen({ sound, session, run, completionStatus, envelope, 
           </tbody>
         </table>
         {/* 정답 값(실제 판독값·계산 기준값·정답 판정)은 이 화면에 보이지 않는다 — 사례가 둘뿐이라 옆 학생이 답을 볼 수 있다(마무리 §5) */}
-        <p className="small">정답 값은 교사 화면에서 확인합니다.</p>
+        <p className="small">정답 값이 궁금하면 선생님께 물어보세요.</p>
       </section>
       <DebriefNotesCard view={view} ruleNotes={notes} stats={stats} />
       <section className="card debrief-facts" aria-label="오늘 쓴 공식과 규정값">
@@ -182,9 +182,9 @@ export function ResultScreen({ sound, session, run, completionStatus, envelope, 
           : <dl>{facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.text}</dd></div>)}</dl>}
       </section>
       <section className="card">
-        {noRecord && <p>기록 없이 한 수행이라 결과는 이 화면에만 보입니다. 화면을 나가면 사라집니다.</p>}
+        {noRecord && <p>기록 없이 한 수행이라 결과는 이 화면에만 보여요. 화면을 나가면 사라져요.</p>}
         <DebriefActions secondsLeft={left} showToLab={!unsaved} onToLab={onToLab} onEnd={end} endLabel={unsaved && confirmLeave ? '저장 안 된 채로 마치기' : '마치기'} />
-        {unsaved && confirmLeave && <p className="error" role="alert">이 수행은 아직 이 기기에 확정 저장되지 않았습니다. ‘다시 저장’을 한 뒤 넘어가세요. 그래도 넘어가려면 버튼을 한 번 더 누르세요.</p>}
+        {unsaved && confirmLeave && <p className="error" role="alert">이 수행은 아직 이 기기에 저장되지 않았어요. ‘다시 저장’을 한 뒤 넘어가세요. 그래도 넘어가려면 버튼을 한 번 더 누르세요.</p>}
         <p className="small">{noRecord || unsaved ? '‘마치기’를 누르면 처음 화면으로 돌아가요.' : '‘마치기’를 누르면 처음 화면으로 돌아가요. 저장된 기록은 지워지지 않아요.'}</p>
       </section>
     </main>

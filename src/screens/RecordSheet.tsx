@@ -51,14 +51,14 @@ export function RecordSheet({ run, stepId, io, gauge, needles, reviewing, canRev
       <div>
         <NumberField itemId="left" io={io} />
         <NumberField itemId="right" io={io} />
-        {gauge.measuring && <p className="small">최대값이 고정되면 적을 수 있습니다.</p>}
+        {gauge.measuring && <p className="small">최대값이 고정되면 적을 수 있어요.</p>}
       </div>
     </div>
   )
   if (cond === 'answersSubmitted') return (
     <>
       <p className="rec-mine">내가 적은 값: 축중 {mine('axleWeight')} · 좌 {mine('left')} · 우 {mine('right')} ({m.unit})</p>
-      <p className="small">산출식: 편차 = (큰 값 − 작은 값) ÷ 축중 × 100, 합 = (좌 + 우) ÷ 축중 × 100. 소수 첫째 자리까지 적고 둘째 자리는 버립니다.</p>
+      <p className="small">산출식: 편차 = (큰 값 − 작은 값) ÷ 축중 × 100, 합 = (좌 + 우) ÷ 축중 × 100. 소수 첫째 자리까지 적고 둘째 자리는 버려요.</p>
       <p className="small">기준: 편차 {task.ruleset.deviationMaxPercent}% 이내 · 합 뒤축 {task.ruleset.sumMinRearPercent}% 이상 · 둘 다 기준 안이면 양호</p>
       <CalculatorPanel kind={calculatorKindOf(task)} onEvaluate={onCalc} />
       <NumberField itemId="deviation" io={io} decimal />
@@ -83,7 +83,7 @@ export function RecordSheet({ run, stepId, io, gauge, needles, reviewing, canRev
   if (cond === 'radiusSubmitted') return (
     <>
       <p className="rec-mine">작업지시서: {m.turnDirection ? DIR_LABEL[m.turnDirection] : '-'} · 축거 L {m.wheelbaseM} m · r {m.kingpinOffsetM} m<br />내가 적은 조향각: 좌 {mine('leftAngle')}° · 우 {mine('rightAngle')}°</p>
-      <p className="small">산출식: R = L ÷ sin α + r (α = 회전할 때 바깥쪽 앞바퀴의 최대 조향각). 소수 첫째 자리까지 적고 둘째 자리는 버립니다.</p>
+      <p className="small">산출식: R = L ÷ sin α + r (α = 회전할 때 바깥쪽 앞바퀴의 최대 조향각). 소수 첫째 자리까지 적고 둘째 자리는 버려요.</p>
       {m.sinTable && <p className="small sintable">{Object.entries(m.sinTable).map(([a, v]) => `sin ${a}° = ${v}`).join(' · ')}</p>}
       <p className="small">기준: {task.ruleset.radiusMaxM} m 이하이면 양호</p>
       <CalculatorPanel kind={calculatorKindOf(task)} onEvaluate={onCalc} />

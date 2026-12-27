@@ -60,7 +60,7 @@ async function openApp() {
   return now
 }
 /** 앱이 보이는 시작 화면을 붙이고 코드를 넣어 시작한다 */
-async function enter(start: El, code: string, label = '과제 수령하러 가기') {
+async function enter(start: El, code: string, label = '과제 받으러 가기') {
   expect(start.type).toBe(StartScreen)
   const ui = mount(StartScreen, start.props as Parameters<typeof StartScreen>[0])
   ui.tree()

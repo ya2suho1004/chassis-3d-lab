@@ -74,7 +74,7 @@ export function StartScreen({ repo, onStart, onFoundDraft, classLink, autoSend =
       // D4: 현재 수행 포인터가 사라져도 같은 코드·같은 세션의 끝내지 않은 초안이 이 기기에 있으면 이어서 하기로 보낸다. 포인터의 초안은 세션이 달라도 코드가 같으면 보낸다
       await startOrResume({ listDrafts: () => repo.listDrafts(), code: v.code, sessionCode, currentRecordId: repo.getCurrentRecordId(), begin, onFound: noRecord ? undefined : onFoundDraft })
     } catch (e) {
-      setError(`시작하지 못했습니다: ${(e as Error).message || String(e)} — 이 문구를 교사에게 알려 주세요.`)
+      setError(`시작하지 못했어요: ${(e as Error).message || String(e)} — 이 문구를 선생님께 알려 주세요.`)
     } finally {
       setBusy(false)
     }
@@ -109,7 +109,7 @@ export function StartScreen({ repo, onStart, onFoundDraft, classLink, autoSend =
         {autoSend && isClassSession(sessionCode) && <p className="small">{CLASS_START_NOTE}</p>}
       </section>
       {error && <p className="error" role="alert">{error}{guest ? ` ${GUEST_HINT}` : ''}</p>}
-      <button className="primary" onClick={() => start()} disabled={busy}>{busy ? '준비 중…' : '과제 수령하러 가기'}</button>
+      <button className="primary" onClick={() => start()} disabled={busy}>{busy ? '준비 중…' : '과제 받으러 가기'}</button>
       {/* 전문가 검토 세션은 학생과 같은 AI 교관 설정으로 체험해야 해서 이 길(AI 교관이 꺼짐)을 숨긴다(설계 2026-12-09-expert-review-session) */}
       {allowsNoRecord(sessionCode) && (
         <section className="card norecord">
@@ -121,7 +121,7 @@ export function StartScreen({ repo, onStart, onFoundDraft, classLink, autoSend =
         <TeacherPanel repo={repo} tasks={tasks} preset={preset} counts={counts} onPresetChange={applyPreset} onCountsChange={refreshCounts} onClose={() => setTeacherOpen(false)} onSent={onTeacherSent} />
       ) : (
         <footer className="small teacher">
-          <button className="link" onClick={() => { void refreshCounts(); setTeacherOpen(true) }}>교사 화면(수업 설정·기록 관리)</button> · 이 기기 확정 기록 {counts?.records ?? '…'}건 (전송 대기 {counts?.outbox ?? '…'}건)
+          <button className="link" onClick={() => { void refreshCounts(); setTeacherOpen(true) }}>교사 화면(수업 설정·기록 관리)</button> · 이 기기 기록 {counts?.records ?? '…'}건 (전송 대기 {counts?.outbox ?? '…'}건)
           <br />시연용 앱 {APP_VERSION} · 연구 기록으로 쓰이지 않음
         </footer>
       )}

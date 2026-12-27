@@ -26,8 +26,8 @@ export function ChatPanel({ conversation, sessionCode, anonymousStudentCode, rec
     return (
       <div className="card chat">
         <b>AI 교관에게 질문하기</b>
-        <p className="small">장비 사용법, 안전수칙, 계산 방법이 궁금하면 물어보세요. 판정·통과 여부는 NPC 교관 검사에서 받습니다.</p>
-        <button onClick={() => setOpen(true)} disabled={!endpoint}>{endpoint ? '질문 창 열기' : '챗봇 주소가 설정되지 않았습니다'}</button>
+        <p className="small">장비 사용법, 안전수칙, 계산 방법이 궁금하면 물어보세요. 판정·통과 여부는 교관 검사에서 받아요.</p>
+        <button onClick={() => setOpen(true)} disabled={!endpoint}>{endpoint ? '질문 창 열기' : '챗봇 주소가 설정되지 않았어요'}</button>
       </div>
     )
   }
@@ -38,7 +38,7 @@ export function ChatPanel({ conversation, sessionCode, anonymousStudentCode, rec
         <b>AI 교관</b>
         <button className="link" onClick={() => setOpen(false)}>접기</button>
       </div>
-      <p className="chatnotice">AI 교관과 대화합니다(사람이 아님). 이름·학번·전화번호 등 개인정보를 쓰지 마세요. 질문과 답은 이 기기와 서버에 저장될 수 있고 선생님이 볼 수 있어요. AI 답은 틀릴 수 있어요.{difficultyMode !== 'guided' ? ' 지금은 안내 없음 단계라 정답 대신 힌트를 줍니다.' : ''}</p>
+      <p className="chatnotice">AI 교관과 대화해요(사람이 아니에요). 이름·학번·전화번호 등 개인정보를 쓰지 마세요. 질문과 답은 이 기기와 서버에 저장될 수 있고 선생님이 볼 수 있어요. AI 답은 틀릴 수 있어요.{difficultyMode !== 'guided' ? ' 지금은 안내 없음이라 정답 대신 힌트를 줘요.' : ''}</p>
       <div className="chatlog" ref={listRef} aria-live="polite">
         {lines.length === 0 && <p className="small">예: {chatExamples(taskId).map((q) => `"${q}"`).join(', ')}</p>}
         {lines.map((l, i) => (

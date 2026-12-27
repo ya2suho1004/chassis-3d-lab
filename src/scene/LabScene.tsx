@@ -984,7 +984,7 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
       <group position={[layout.npc.x, 0, layout.npc.z]} onClick={(ev: ThreeEvent<MouseEvent>) => { if (ev.delta < TAP_MAX_PX) { ev.stopPropagation(); onNpcTap() } }}>
         <Instructor facing={NPC_FACING[layout.npc.facing ?? 'west'] ?? 0} talking={npcTalking} nod={npcNod} />
         {/* 이름표: 교관 키(1.62 m) 위 0.33 m — 예전(키 1.72 m, 2.05)과 같은 간격 */}
-        {npcLabel && <Html position={[0, INSTRUCTOR_HEIGHT + 0.33, 0]} center style={{ pointerEvents: 'none' }}><div className="label3d npc">{npcLabel === 'full' ? 'NPC 교관 — 탭하여 대화' : '교관'}</div></Html>}
+        {npcLabel && <Html position={[0, INSTRUCTOR_HEIGHT + 0.33, 0]} center style={{ pointerEvents: 'none' }}><div className="label3d npc">{npcLabel === 'full' ? '교관 — 눌러서 대화' : '교관'}</div></Html>}
       </group>
       {/* 시작점 표시 */}
       <mesh rotation-x={-Math.PI / 2} position={[layout.studentStart.x, 0.02, layout.studentStart.z]} receiveShadow><ringGeometry args={[0.3, 0.45, 24]} /><meshStandardMaterial color={PALETTE.line} roughness={0.5} /></mesh>

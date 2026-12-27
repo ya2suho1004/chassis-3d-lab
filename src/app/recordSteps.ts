@@ -70,7 +70,7 @@ export function canReviewDial(run: TaskRun): boolean {
 
 /** 단계를 끝내려는데 칸이 비었을 때(§3.2). 적어 두고 입력을 누르지 않았으면 그것을 알린다 */
 export function missingText(label: string, typed: boolean): string {
-  return typed ? `${label} 칸 옆 입력을 눌러야 저장됩니다.` : `${label} 입력이 필요합니다.`
+  return typed ? `${label} 칸 옆 ‘입력’을 눌러야 저장돼요.` : `${label} 입력이 필요해요.`
 }
 
 /** 창 위치·최대 높이(§8): 보이는 화면(visualViewport)을 따른다. 없으면 innerHeight */

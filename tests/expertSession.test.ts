@@ -229,7 +229,7 @@ describe('시작 화면: 이 세션에서만 기록 없이 하기를 숨긴다(�
       expect(html).not.toMatch(/기록 없이 하기/)
       expect(html).not.toMatch(/class="card norecord"/)
       expect(html).toMatch(/<input[^>]*aria-label="가상 코드"/)
-      expect(html).toMatch(/과제 수령하러 가기/)
+      expect(html).toMatch(/과제 받으러 가기/)
     }
   })
   test('다른 세션(시연·리허설·수업용)에서는 그대로 보인다', () => {

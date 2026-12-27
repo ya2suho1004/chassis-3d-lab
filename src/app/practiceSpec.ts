@@ -54,7 +54,7 @@ export const fmtMm = (v: number) => v.toFixed(2)
  */
 export function practiceOkText(item: string, answerMm: number, trueMm: number, maxMm: number, verdict: Verdict): string {
   const same = Math.abs(answerMm - trueMm) < 0.005
-  return `맞습니다. 측정값 ${fmtMm(answerMm)} mm는 규정값 ${fmtMm(maxMm)} mm 이하와 비교해 ${verdict === 'good' ? '양호' : '불량'}입니다.` +
+  return `맞아요. 측정값 ${fmtMm(answerMm)} mm는 규정값 ${fmtMm(maxMm)} mm 이하와 비교해 ${verdict === 'good' ? '양호예요' : '불량이에요'}.` +
     (same ? '' : ` (이 연습의 ${item} 값은 ${fmtMm(trueMm)} mm — 눈금 한 칸 안이라 맞음)`)
 }
 
