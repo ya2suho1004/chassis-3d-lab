@@ -43,8 +43,6 @@ export function ShopStand({ kind, w, d, h, fallback }: Size & { kind: keyof type
   const o = useKitNode(near(w, s.w) && near(d, s.d) && near(h, s.h) ? s.node : null)
   return o ? <primitive object={o} /> : <>{fallback}</>
 }
-/** 걸상은 모델 앞(+z)에 있다. 배치 자리에서 그대로 두면 걸상 다리가 제동력 시험기 덮개를 뚫어 반 바퀴 돌려 놓는다(걸상 = 북쪽, 앉으면 시험기를 본다) */
-export const DESK_YAW = Math.PI
 export function ShopDesk({ w, d, h, fallback }: Size) {
   const o = useKitNode(near(w, 0.5) && near(d, 0.4) && near(h, 0.75) ? 'Desk' : null)
   return o ? <primitive object={o} /> : <>{fallback}</>

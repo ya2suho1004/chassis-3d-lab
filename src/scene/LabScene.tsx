@@ -36,14 +36,14 @@ import { AIM_RANGE, EYE_HEIGHT, FIRST_FOV, FIRST_LABEL_RADIUS, ORBIT_PRESET, aim
 import { CHARACTER_LAYER, CharacterModel, DEFAULT_LOOK, INSTRUCTOR_EYE, INSTRUCTOR_HEIGHT, SAFETY_SHOES, INSTRUCTOR_OUTFIT, STUDENT_OUTFIT, WALK_CYCLE_DISTANCE, headingFor, type CharacterAction, type CharacterLook } from './models/CharacterModel'
 import { bodyScale } from '../app/avatar'
 import { studentNameTagY, studentShown } from './nameTag'
-import { AVANTE_SPEC, AvanteModel, SCISSOR, ScissorLiftModel, fitsScissorLift, scissorPose, type ScissorParts } from './models/ScissorLiftModel'
+import { AVANTE_SPEC, AvanteModel, SCISSOR, ScissorLiftModel, fitsScissorLift, poseScissor, type ScissorParts } from './models/ScissorLiftModel'
 import { CEILING_H, hallBounds } from './Surroundings'
 import { FOG, PALETTE, labBounds, lookFor } from './look/lookConfig'
 import { WorkshopEnv, probePoint } from './look/WorkshopEnv'
 import { makeFloorMaterial } from './look/floorMaterial'
 import { weather } from './look/shopMaterials'
 import { installSurfacePatch } from './look/surfacePatch'
-import { DESK_YAW, ShopDesk, ShopStand, ShopWorkbench } from './models/ShopKitModel'
+import { ShopDesk, ShopStand, ShopWorkbench } from './models/ShopKitModel'
 import { KeyLight } from './look/KeyLight'
 import { ToneSetup } from './look/ToneSetup'
 import { ModelSlot } from './ModelSlot'
@@ -194,7 +194,7 @@ function EquipmentModel({ e, m, facing, lowSpec, raised, readout, disc, backlash
       const code = <AbsPanel w={e.w} d={e.d} h={e.h} m={m} />
       return <group rotation-y={facing ?? (e.rotation * Math.PI) / 180}>{fitsAbsPanel(e) ? <ModelSlot fallback={code}><AbsPanelModel readout={readout} /></ModelSlot> : code}</group>
     }
-    case 'desk': { const code = <Desk w={e.w} d={e.d} h={e.h} m={m} />; return <group rotation-y={DESK_YAW}><ModelSlot fallback={code}><ShopDesk w={e.w} d={e.d} h={e.h} fallback={code} /></ModelSlot></group> }
+    case 'desk': { const code = <Desk w={e.w} d={e.d} h={e.h} m={m} />; return <ModelSlot fallback={code}><ShopDesk w={e.w} d={e.d} h={e.h} fallback={code} /></ModelSlot> }
     case 'toeGauge': return <ToeGauge w={e.w} d={e.d} h={e.h} m={m} />
     case 'lift': return <LiftRig e={e} m={m} lowSpec={lowSpec} raised={raised} car={LIFT_CARS[id] ?? null} />
     case 'vehicle': {
@@ -341,13 +341,7 @@ function LiftRig({ e, m, lowSpec, raised, car }: { e: SceneEquipment; m: Mats; l
   useFrame((_, dt) => {
     const t = approach(top.current, raised ? up : rest, LIFT_SPEED, dt)
     top.current = t
-    const p = parts.current
-    if (useModel && p) {
-      const { phi, armTopY } = scissorPose(t)
-      for (const r of p.runways) r.position.y = t
-      for (const a of p.armBase) a.rotation.x = phi
-      for (const a of p.armTop) { a.position.y = armTopY; a.rotation.x = -phi }
-    }
+    if (useModel && parts.current) poseScissor(parts.current, t)
     for (const r of runwayRefs.current) if (r) r.position.y = t
     legRefs.current.forEach((l, i) => {
       if (!l) return
