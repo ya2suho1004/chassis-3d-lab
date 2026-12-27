@@ -13,7 +13,7 @@ import { inspectPerformance, visibleInspection, type InspectionIssue } from '../
 import type { FeedbackText } from '../domain/types'
 import { newUuid } from '../domain/uuid'
 import type { PanelReadout } from '../scene/panelReadout'
-import { TURNING_TASK_ID } from '../domain/grading'
+import { NUMBER_INPUT_MAX, TURNING_TASK_ID } from '../domain/grading'
 import { focusResponse, recordInputId, responseInputId } from '../app/focusResponse'
 import { FeedbackBox } from './FeedbackBox'
 import { canReviewDial, fieldMark, itemOpen, missingText, recordItems, recordLabel, recordStepOf, restoreInputs, unsavedEdits } from '../app/recordSteps'
@@ -496,7 +496,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
             <tbody>
               <tr><td>회전 방향</td><td colSpan={3}><b>{dirLabel}</b> <span className="small">(시험위원 지정)</span></td></tr>
               <tr><td>제시값</td><td colSpan={3}>축거 L = {m.wheelbaseM} m, r = {m.kingpinOffsetM} m</td></tr>
-              <tr><td>최소회전반경 (m)</td><td><input id={responseInputId('radius')} inputMode="decimal" value={inputs.radius ?? ''} onChange={(e) => setInputs({ ...inputs, radius: e.target.value })} disabled={!listIo.open('radius')} aria-label="최소회전반경" /></td><td>{task.ruleset.radiusMaxM} m 이하</td><td><button onClick={() => submit('radius')} disabled={!listIo.open('radius')}>입력</button> <span className={`mark ${markClass('radius')}`}>{mark('radius')}</span></td></tr>
+              <tr><td>최소회전반경 (m)</td><td><input id={responseInputId('radius')} inputMode="decimal" maxLength={NUMBER_INPUT_MAX} value={inputs.radius ?? ''} onChange={(e) => setInputs({ ...inputs, radius: e.target.value })} disabled={!listIo.open('radius')} aria-label="최소회전반경" /></td><td>{task.ruleset.radiusMaxM} m 이하</td><td><button onClick={() => submit('radius')} disabled={!listIo.open('radius')}>입력</button> <span className={`mark ${markClass('radius')}`}>{mark('radius')}</span></td></tr>
               <tr><td>판정</td><td>
                 <label className="radio"><input id={responseInputId('vehicleCondition')} type="radio" name="verdict" disabled={!listIo.open('vehicleCondition')} checked={inputs.vehicleCondition === 'pass'} onChange={() => setInputs({ ...inputs, vehicleCondition: 'pass' })} /> 양호</label>
                 <label className="radio"><input type="radio" name="verdict" disabled={!listIo.open('vehicleCondition')} checked={inputs.vehicleCondition === 'fail'} onChange={() => setInputs({ ...inputs, vehicleCondition: 'fail' })} /> 불량</label>
@@ -526,8 +526,8 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
           <table className="sheet">
             <thead><tr><th>항목</th><th>산출값</th><th>기준</th><th></th></tr></thead>
             <tbody>
-              <tr><td>편차 (%)</td><td><input id={responseInputId('deviation')} inputMode="decimal" value={inputs.deviation ?? ''} onChange={(e) => setInputs({ ...inputs, deviation: e.target.value })} disabled={!listIo.open('deviation')} aria-label="편차" /></td><td>{task.ruleset.deviationMaxPercent}% 이내</td><td><button onClick={() => submit('deviation')} disabled={!listIo.open('deviation')}>입력</button> <span className={`mark ${markClass('deviation')}`}>{mark('deviation')}</span></td></tr>
-              <tr><td>합 (%)</td><td><input id={responseInputId('sum')} inputMode="decimal" value={inputs.sum ?? ''} onChange={(e) => setInputs({ ...inputs, sum: e.target.value })} disabled={!listIo.open('sum')} aria-label="합" /></td><td>뒤축 {task.ruleset.sumMinRearPercent}% 이상</td><td><button onClick={() => submit('sum')} disabled={!listIo.open('sum')}>입력</button> <span className={`mark ${markClass('sum')}`}>{mark('sum')}</span></td></tr>
+              <tr><td>편차 (%)</td><td><input id={responseInputId('deviation')} inputMode="decimal" maxLength={NUMBER_INPUT_MAX} value={inputs.deviation ?? ''} onChange={(e) => setInputs({ ...inputs, deviation: e.target.value })} disabled={!listIo.open('deviation')} aria-label="편차" /></td><td>{task.ruleset.deviationMaxPercent}% 이내</td><td><button onClick={() => submit('deviation')} disabled={!listIo.open('deviation')}>입력</button> <span className={`mark ${markClass('deviation')}`}>{mark('deviation')}</span></td></tr>
+              <tr><td>합 (%)</td><td><input id={responseInputId('sum')} inputMode="decimal" maxLength={NUMBER_INPUT_MAX} value={inputs.sum ?? ''} onChange={(e) => setInputs({ ...inputs, sum: e.target.value })} disabled={!listIo.open('sum')} aria-label="합" /></td><td>뒤축 {task.ruleset.sumMinRearPercent}% 이상</td><td><button onClick={() => submit('sum')} disabled={!listIo.open('sum')}>입력</button> <span className={`mark ${markClass('sum')}`}>{mark('sum')}</span></td></tr>
               <tr><td>판정</td><td>
                 <label className="radio"><input id={responseInputId('vehicleCondition')} type="radio" name="verdict" disabled={!listIo.open('vehicleCondition')} checked={inputs.vehicleCondition === 'pass'} onChange={() => setInputs({ ...inputs, vehicleCondition: 'pass' })} /> 양호</label>
                 <label className="radio"><input type="radio" name="verdict" disabled={!listIo.open('vehicleCondition')} checked={inputs.vehicleCondition === 'fail'} onChange={() => setInputs({ ...inputs, vehicleCondition: 'fail' })} /> 불량</label>

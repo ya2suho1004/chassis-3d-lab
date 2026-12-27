@@ -97,9 +97,9 @@ function lastInspection(run: TaskRun): 'passed' | 'needsCorrection' | 'notComple
   return ev.reasonCode === 'PASSED' ? 'passed' : 'needsCorrection'
 }
 
-/** 서버·앱의 정본 상한(CANONICAL_MAX_BYTES 32 KiB, src/delivery/submit.ts)보다 1 KiB 작게 잡은 기록 크기 예산.
+/** 서버·앱의 정본 상한(CANONICAL_MAX_BYTES 64 KiB, src/delivery/submit.ts)보다 1 KiB 작게 잡은 기록 크기 예산.
  *  넘으면 계산기 기록을 뒤에서부터 덜어 내고 넘침을 표시한다(사건 기록이 우선, 계산기 설계 §3.2) */
-export const RECORD_BYTES_BUDGET = 31 * 1024
+export const RECORD_BYTES_BUDGET = 63 * 1024
 const payloadBytes = (p: RecordPayload) => new TextEncoder().encode(JSON.stringify(p)).length
 function fitBudget(p: RecordPayload): RecordPayload {
   if (!p.calculatorLog || p.calculatorLog.length === 0 || payloadBytes(p) <= RECORD_BYTES_BUDGET) return p
@@ -126,6 +126,10 @@ export function buildRecordPayload(run: TaskRun, session: SessionContext, fin: F
   const summary = summarizeResponses(run.responses)
   const lastEvent = run.events[run.events.length - 1]
   const durationSeconds = lastEvent ? Math.round(lastEvent.elapsedMs / 1000) : 0
+  // 끝낸 시각이 시작보다 이르거나 수행 시간이 시작~끝보다 길면 수행 중에 기기 시계가 뒤로 간 것이다(여유 1초는 서버 검사와 같다).
+  // 값은 고치지 않고 시각 불확실로 표시한다. 표시가 없으면 서버가 기록 전체를 거절한다(3자 검토 나-3)
+  const wallSeconds = (Date.parse(fin.completedAtIso) - Date.parse(session.startedAtIso)) / 1000
+  const clockWentBack = wallSeconds < 0 || durationSeconds > wallSeconds + 1
 
   return fitBudget({
     schemaVersion: '1.3.0', // 계산기 기록(2026-11-11)부터 두 과제 모두. 서버는 1.0.0~1.3.0을 받는다
@@ -149,7 +153,7 @@ export function buildRecordPayload(run: TaskRun, session: SessionContext, fin: F
     startedAt: session.startedAtIso,
     completedAt: fin.completedAtIso,
     durationSeconds,
-    timing: { pauseCount: fin.pauseCount ?? run.pauseCount, resumeCount: fin.resumeCount ?? run.resumeCount, timeQuality: Date.parse(fin.completedAtIso) < Date.parse(session.startedAtIso) ? 'uncertain' : (fin.timeQuality ?? run.timeQuality) }, // 완료가 시작보다 이르면 벽시계 불신(원본 시각은 보존)
+    timing: { pauseCount: fin.pauseCount ?? run.pauseCount, resumeCount: fin.resumeCount ?? run.resumeCount, timeQuality: clockWentBack ? 'uncertain' : (fin.timeQuality ?? run.timeQuality) }, // 완료가 시작보다 이르면 벽시계 불신(원본 시각은 보존)
     versions: {
       taskDefinitionVersion: run.task.taskDefinitionVersion,
       rulesetVersion: run.task.ruleset.rulesetVersion,

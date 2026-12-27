@@ -201,7 +201,7 @@ describe('다른 까닭의 거절은 되살리지 않는다', () => {
     ['붙임표를 바꿔도 여전히 계약에 어긋나는 이름', { ...good, safetyViolationTypes: { 's-ppe': 1, '9 bad': 1 } }, 'INVALID_PAYLOAD'],
     ['붙임표 이름이지만 해시할 수 없는 값(NaN)도 있는 기록', { ...legacy, durationSeconds: Number.NaN }, 'INVALID_PAYLOAD'],
     ['붙임표 이름이지만 세션 불허로 거절된 기록', legacy, 'SESSION_NOT_ALLOWED'],
-    ['붙임표 이름이지만 크기로 거절된 기록', legacy, 'PAYLOAD_TOO_LARGE'],
+    ['붙임표 이름이지만 지금 크기 한도도 넘는 기록', { ...legacy, clientAppVersion: 'x'.repeat(66_000) }, 'PAYLOAD_TOO_LARGE'],
   ])('%s', async (_name, p, code) => {
     const { rows, deps } = realServer()
     const rec = await rejectWith(p, code)

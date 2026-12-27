@@ -3,6 +3,7 @@
 // 값·제출·표시·열림은 io로 받는다(TaskScreen 한 곳이 가진 상태). id 앞머리와 판정 라디오 이름을 나눠
 // 서랍과 창이 함께 붙어 있어도 겹치지 않게 한다. 제출은 '입력' 버튼으로만 한다(form이 없어 Enter로 제출되지 않는다).
 import { ITEM_LABEL } from '../app/resultLabels'
+import { NUMBER_INPUT_MAX } from '../domain/grading'
 
 export interface FieldIo {
   /** 칸에 보일 글자 */
@@ -26,7 +27,7 @@ export function NumberField({ itemId, io, decimal = false }: { itemId: string; i
   return (
     <div className="field">
       <label htmlFor={io.idOf(itemId)}>{label}</label>
-      <input id={io.idOf(itemId)} inputMode={decimal ? 'decimal' : 'numeric'} value={io.value(itemId)} onChange={(e) => io.change(itemId, e.target.value)} disabled={!open} aria-label={label} />
+      <input id={io.idOf(itemId)} inputMode={decimal ? 'decimal' : 'numeric'} maxLength={NUMBER_INPUT_MAX} value={io.value(itemId)} onChange={(e) => io.change(itemId, e.target.value)} disabled={!open} aria-label={label} />
       <button type="button" onClick={() => io.submit(itemId)} disabled={!open}>입력</button>
       <span className={`mark ${m.cls}`}>{m.text}</span>
     </div>

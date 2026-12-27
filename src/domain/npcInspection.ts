@@ -2,7 +2,7 @@
 // 원칙(docs/design/docs/02 §6, 04 §5.3): 완료 절차·현재 안전 조건·최종 응답을 검사한다.
 // 차량 판정(vehicleVerdict)이나 학생 최초 정오(judgmentCorrect)와 다른 결과이며, 이전 오류·안전 위반을 지우지 않는다.
 // 불량 차량을 정확히 판정하거나 최초 오답을 보완해 최종 정답이면 통과할 수 있다.
-import { EVENT_LIMIT, appendEvent, type TaskRun } from './taskEngine'
+import { EVENT_LIMIT, appendEvent, carry, type TaskRun } from './taskEngine'
 import { answerFeedbackAllowed } from './feedbackPolicy'
 
 export type InspectionIssue =
@@ -34,7 +34,7 @@ export function inspectPerformance(run: TaskRun): InspectionResult {
   const result = issues.length === 0 ? 'passed' : 'needsCorrection'
   // 횟수와 사건은 함께 확정한다: 이벤트 한도면 둘 다 올리지 않는다(recorded=false, Codex B3-b)
   if (run.eventLimitReached || run.events.length >= EVENT_LIMIT) return { run, result, issues, recorded: false }
-  const counted = { ...run, npcInspectionCount: run.npcInspectionCount + 1 }
+  const counted = carry(run, { ...run, npcInspectionCount: run.npcInspectionCount + 1 })
   const withEvent = appendEvent(counted, { type: 'npcInspected', reasonCode: result === 'passed' ? 'PASSED' : 'NEEDS_CORRECTION' })
   return { run: withEvent.run, result, issues, recorded: withEvent.ok }
 }
