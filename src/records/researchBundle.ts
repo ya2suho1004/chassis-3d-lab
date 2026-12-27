@@ -176,7 +176,7 @@ function readme(input: BundleInput, c: BundleCounts, payloads: RecordPayload[]):
     '- expression: = 를 누를 때까지 누른 식. + - * / 와 sin( ) 로 적는다(화면에는 × ÷ −). 숫자 하나하나와 지우기는 남기지 않는다. = 뒤에 이어 계산한 식은 직전 결과(10자리 반올림 값)로 시작하고, 공학용 식에는 = 때 자동으로 닫은 괄호가 들어 있다. - 나 + 로 시작하면 수식 막기 작은따옴표가 붙는다',
     '- result: 계산기 화면에 보인 결과(10자리 유효숫자, 소수 첫째 자리로 자르지 않음). 지수 표기(예: 1e-7)일 수 있고, 음수면 수식 막기 작은따옴표가 붙는다',
     '- error: 결과 대신 오류 — divideByZero 0으로 나눔·값 없음, syntax 식 오류. 일반 계산기는 = 전 중간 단계에서 0으로 나누면 오류만 보이고 남기지 않는다',
-    '- 한 수행에 60줄까지 남긴다. 넘거나 기록 크기 예산(31 KiB)을 넘으면 뒤의 줄을 덜고 records.jsonl의 calculatorLogTruncated가 true다.', '',
+    '- 한 수행에 60줄까지 남긴다. 넘거나 기록 크기 예산(63 KiB, 0.4.15-demo까지는 31 KiB)을 넘으면 뒤의 줄을 덜고 records.jsonl의 calculatorLogTruncated가 true다.', '',
     '[problems.csv — 표에서 분리한 줄]',
     '- recordId: 수행 번호(줄에 적힌 값)', '- problem: JSON_BROKEN 글이 깨짐, STRUCTURE_INVALID 구조가 다름, RECORD_ID_MISMATCH 번호가 다름, HASH_MISMATCH 해시가 다름, DUPLICATE_RECORD_ID 번호가 겹침', '- detail: 설명',
     '분리한 줄을 자료에서 뺄지는 연구자가 원본을 보고 정한다.', '',

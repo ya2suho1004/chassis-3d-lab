@@ -43,7 +43,7 @@
 
 Apps Script는 `e.postData.contents`에서 본문을 읽고 `e.postData.type`으로 허용 MIME의 type/subtype을 확인한다. `charset=UTF-8` 매개변수가 붙은 정상 MIME을 거절하지 않도록 비교 규칙을 명시한다. 웹앱 이벤트 문서는 본문과 길이를 설명하지만 일반 요청 헤더 접근은 명시하지 않는다. `e.headers.Authorization`·Origin·IP 주소를 얻을 수 있다고 전제하지 않는다. [Google Web Apps, 열람 2026-10-21](https://developers.google.com/apps-script/guides/web#request_parameters)
 
-요청 전체는 UTF-8 **48 KiB 이하**, JCS payload는 **32 KiB 이하**, 의미 이벤트는 **200개 이하**라는 05의 초기 제안을 적용한다. 이는 서비스 보장 한도가 아니다. 이벤트의 길이 숫자만 신뢰하지 않고 실제 본문 문자열을 UTF-8로 계산한다. 초과 원본을 자르거나 안전/오류 사건을 지워 성공 처리하지 않는다.
+요청 전체는 UTF-8 **48 KiB 이하**, JCS payload는 **32 KiB 이하**, 의미 이벤트는 **200개 이하**라는 05의 초기 제안을 적용한다. 이는 서비스 보장 한도가 아니다. 이벤트의 길이 숫자만 신뢰하지 않고 실제 본문 문자열을 UTF-8로 계산한다. 초과 원본을 자르거나 안전/오류 사건을 지워 성공 처리하지 않는다. **2026-12-27 조정(결정 D58):** 사건 200개를 실수로 채운 기록이 약 41 KiB, 이론상 가장 큰 기록이 약 59 KiB라 JCS payload 64 KiB, 요청 전체 80 KiB로 올렸다. 200개는 그대로다.
 
 검증은 다음 순서로 설계한다.
 

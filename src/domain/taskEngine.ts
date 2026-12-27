@@ -150,7 +150,8 @@ const depsByRun = new WeakMap<TaskRun, EngineDeps>()
 function depsOf(run: TaskRun): EngineDeps {
   return depsByRun.get(run) ?? defaultDeps()
 }
-function carry<T extends TaskRun>(from: TaskRun, to: T): T {
+/** 새 상태가 앞 상태의 시계·ID 생성기를 이어받게 한다 */
+export function carry<T extends TaskRun>(from: TaskRun, to: T): T {
   depsByRun.set(to, depsOf(from))
   return to
 }
@@ -160,14 +161,25 @@ function nextStepOf(task: ApprovedTask, completed: string[]): string | null {
   return s ? s.stepId : null
 }
 
+const lastElapsedOf = (run: TaskRun) => Math.max(0, run.events[run.events.length - 1]?.elapsedMs ?? 0, run.calculatorLog[run.calculatorLog.length - 1]?.elapsedMs ?? 0)
+
+/** 지금의 경과 시간. 기기 시계가 마지막 기록보다 뒤로 갔으면(시각 자동 맞춤 등) 마지막 기록에서 이어 재고 시각 불확실로 표시한다.
+ *  경과 시간이 줄어든 기록은 서버가 통째로 거절한다(3자 검토 나-3). 마지막 기록보다 뒤로 가지 않은 작은 어긋남은 알 수 없다 */
+function clock(run: TaskRun): { run: TaskRun; elapsedMs: number } {
+  const now = depsOf(run).now()
+  const last = lastElapsedOf(run)
+  if (now - run.startedAtMs >= last) return { run, elapsedMs: now - run.startedAtMs }
+  return { run: carry(run, { ...run, startedAtMs: now - last, timeQuality: 'uncertain' }), elapsedMs: last }
+}
+
 /** 의미 이벤트 추가. 다른 도메인 모듈(NPC 검사 등)도 사용한다. */
 export function appendEvent(run: TaskRun, ev: Omit<StepEvent, 'eventId' | 'sequence' | 'elapsedMs'>): { run: TaskRun; ok: boolean } {
   if (run.events.length >= EVENT_LIMIT) return { run: carry(run, { ...run, eventLimitReached: true }), ok: false }
-  const d = depsOf(run)
+  const at = clock(run)
   // 값이 없는 칸은 만들지 않는다. IndexedDB가 undefined 칸을 그대로 보존해 기록 모양이 JSON 본문과 달라진다.
   const given = Object.fromEntries(Object.entries(ev).filter(([, v]) => v !== undefined)) as typeof ev
-  const e: StepEvent = { eventId: d.newId(), sequence: run.events.length + 1, elapsedMs: Math.max(0, d.now() - run.startedAtMs), ...given }
-  return { run: carry(run, { ...run, events: [...run.events, e] }), ok: true }
+  const e: StepEvent = { eventId: depsOf(run).newId(), sequence: run.events.length + 1, elapsedMs: at.elapsedMs, ...given }
+  return { run: carry(run, { ...at.run, events: [...run.events, e] }), ok: true }
 }
 
 /** 사건 자리가 모자라 조작을 받지 않는다: 한도 표시만 켜고 그 밖의 상태(답·단계·안전 확인·횟수)는 그대로 둔다(3자 검토 2026-12-26 가-5) */
@@ -396,10 +408,7 @@ export type RunSnapshot = Omit<TaskRun, 'startedAtMs' | 'pausedAtMs'> & { lastEl
 export function serializeRun(run: TaskRun): RunSnapshot {
   const { startedAtMs: _s, pausedAtMs: _p, ...rest } = run
   // 복원 시계는 마지막 사건과 마지막 계산 중 늦은 쪽에서 이어 간다(계산기 기록 시간이 거꾸로 가지 않게, 계산기 설계 §3.2)
-  const lastEventMs = run.events.length ? run.events[run.events.length - 1]!.elapsedMs : 0
-  const lastCalcMs = run.calculatorLog.length ? run.calculatorLog[run.calculatorLog.length - 1]!.elapsedMs : 0
-  const lastElapsedMs = Math.max(lastEventMs, lastCalcMs)
-  return { ...rest, lastElapsedMs, snapshotVersion: 1, serializedAtWallMs: depsOf(run).now() }
+  return { ...rest, lastElapsedMs: lastElapsedOf(run), snapshotVersion: 1, serializedAtWallMs: depsOf(run).now() }
 }
 
 /** 새로고침·재시작 뒤 복원. 경과시간은 마지막 이벤트에서 이어 가고, 복원 이벤트와 resumeCount를 남긴다. */
@@ -443,15 +452,14 @@ export function logCalculation(run: TaskRun, c: { expression: string; result: st
   // 빈 식이나 결과·오류가 모두 없는 줄은 남기지 않는다(그 한 줄로 기록 전체가 서버 검사에 걸리지 않게, 최종 검토 M-2)
   if (run.paused || !c.expression || (!c.error && !c.result)) return run
   if (run.calculatorLog.length >= CALCULATOR_LOG_LIMIT) return run.calculatorLogTruncated ? run : carry(run, { ...run, calculatorLogTruncated: true })
-  const prev = run.calculatorLog[run.calculatorLog.length - 1]
-  const elapsedMs = Math.max(prev ? prev.elapsedMs : 0, Math.round(depsOf(run).now() - run.startedAtMs))
+  const at = clock(run)
   const entry: CalculatorEntry = {
     sequence: run.calculatorLog.length + 1,
-    elapsedMs,
+    elapsedMs: Math.round(at.elapsedMs),
     stepId: calculatorStepOf(run.task),
     kind: calculatorKindOf(run.task),
     expression: c.expression.slice(0, 80),
     ...(c.error ? { error: c.error } : { result: (c.result ?? '').slice(0, 24) }),
   }
-  return carry(run, { ...run, calculatorLog: [...run.calculatorLog, entry] })
+  return carry(run, { ...at.run, calculatorLog: [...run.calculatorLog, entry] })
 }

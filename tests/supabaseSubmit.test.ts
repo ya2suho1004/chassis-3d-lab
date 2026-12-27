@@ -118,12 +118,14 @@ describe('Supabase submit — Apps Script 수신 계약과 같은 결과', () =>
   test('MIME에 charset 매개변수가 붙어도 text/plain이면 받는다', async () => {
     expect((await server().post(reqOf(P), 'text/plain; charset=utf-8')).ok).toBe(true)
   })
-  test('S09 크기 경계: 전체 48 KiB 초과와 canonical 32 KiB 초과 모두 PAYLOAD_TOO_LARGE, 잘림 없음', async () => {
+  test('S09 크기 경계: 전체 80 KiB 초과와 canonical 64 KiB 초과 모두 PAYLOAD_TOO_LARGE, 잘림 없음', async () => {
     const { rows, post } = server()
     const ev = (i: number, extra: Record<string, string>) => ({ eventId: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, sequence: i + 1, elapsedMs: i * 10, type: 'answerSubmitted', ...extra })
     const huge = { ...P, stepEvents: Array.from({ length: 200 }, (_, i) => ev(i, { stepId: 's'.repeat(64), reasonCode: 'r'.repeat(64), itemId: 'i'.repeat(64), feedbackKey: 'f'.repeat(64) })) }
+    expect(Buffer.byteLength(reqOf(huge), 'utf8')).toBeGreaterThan(80 * 1024)
     expect(await post(reqOf(huge))).toMatchObject({ ok: false, code: 'PAYLOAD_TOO_LARGE', retryable: false })
-    const mid = { ...P, stepEvents: Array.from({ length: 150 }, (_, i) => ev(i, { stepId: 's'.repeat(64), reasonCode: 'r'.repeat(30) })) }
+    const mid = { ...P, stepEvents: Array.from({ length: 200 }, (_, i) => ev(i, { stepId: 's'.repeat(64), reasonCode: 'r'.repeat(64), itemId: 'i'.repeat(60) })) }
+    expect(Buffer.byteLength(reqOf(mid), 'utf8')).toBeLessThan(80 * 1024); expect(Buffer.byteLength(reqOf(mid), 'utf8')).toBeGreaterThan(65 * 1024)
     expect(await post(reqOf(mid))).toMatchObject({ ok: false, code: 'PAYLOAD_TOO_LARGE', recordId: P.recordId })
     expect(rows).toHaveLength(0)
   })

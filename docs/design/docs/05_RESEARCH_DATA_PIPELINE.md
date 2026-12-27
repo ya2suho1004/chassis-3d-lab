@@ -216,7 +216,7 @@ Apps Script 저장 순서는 다음과 같다.
 
 이 MVP는 이미지·음성·영상·3D 모델을 결과에 넣지 않고 의미 있는 수행 이벤트와 답만 보내는 소형 원본을 전제로 한다. 카메라 매 프레임 좌표, 마우스 이동, 터치 이동 전부를 수집하지 않는다. 학습 단계 선택·확정 답·힌트 요청·안전 위반·검사·화면 전환처럼 연구 해석에 필요한 사건을 기록한다.
 
-**초기 제안:** JCS payloadJson은 UTF-8 기준 32 KiB 이하, 브라우저→중계 전체 요청 본문은 48 KiB 이하, `stepEvents`는 최대 200개로 제한한다. 이는 학교 기기 시험 후 조정할 보수적 설계값이며 실제 Apps Script/Sheet 보장 한도가 아니다. KiB는 1,024바이트 단위이고 글자 수와 다르다. 전체 요청의 추가 공백·escape·envelope 오버헤드를 따로 제한하고 클라이언트·중계·Apps Script에서 같은 단위를 쓴다.
+**초기 제안:** JCS payloadJson은 UTF-8 기준 32 KiB 이하, 브라우저→중계 전체 요청 본문은 48 KiB 이하, `stepEvents`는 최대 200개로 제한한다. 이는 학교 기기 시험 후 조정할 보수적 설계값이며 실제 Apps Script/Sheet 보장 한도가 아니다. KiB는 1,024바이트 단위이고 글자 수와 다르다. 전체 요청의 추가 공백·escape·envelope 오버헤드를 따로 제한하고 클라이언트·중계·Apps Script에서 같은 단위를 쓴다. **2026-12-27 조정(결정 D58):** 사건 200개를 실수로 채운 기록이 약 41 KiB, 이론상 가장 큰 기록이 약 59 KiB라 JCS payload 64 KiB, 요청 전체 80 KiB로 올렸다. 200개는 그대로다.
 
 [Google 공식 Drive 파일 한도 도움말](https://support.google.com/drive/answer/37603?hl=en)은 **Excel→Sheets 변환 시** 50,000자를 넘는 셀의 제거를 설명한다. 이 문구를 Apps Script `setValues`의 일반 API 한도로 확대해 확정하지 않는다. Apps Script 공식 Range 명세에서 이 제출 원본의 한 셀 허용 길이를 확증하지 못했으므로 한글·숫자·escape가 섞인 상한 표본을 실제 쓰고 읽어 hash와 길이가 완전히 같은지 확인해야 한다.
 

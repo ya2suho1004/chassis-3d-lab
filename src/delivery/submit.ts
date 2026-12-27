@@ -14,8 +14,9 @@ import { deadline, SUBMIT_TIMEOUT_MS } from './timeout'
 import { isClassSession } from '../app/sessions'
 
 export const PROTOCOL_VERSION = '1'
-export const CANONICAL_MAX_BYTES = 32 * 1024
-export const REQUEST_MAX_BYTES = 48 * 1024
+/** 서버(supabase/functions/_shared/receiverCore)와 같은 값. 사건 200개·계산 60줄을 다 채운 기록(약 59 KiB)이 들어간다(결정 D58, 그 전에는 32·48 KiB) */
+export const CANONICAL_MAX_BYTES = 64 * 1024
+export const REQUEST_MAX_BYTES = 80 * 1024
 export const DEFAULT_MAX_ATTEMPTS = 8
 /** 재시도 간격: 첫 간격 30초, 두 배씩, 최대 10분(자동 전송 타이머도 이 값을 쓴다) */
 export const BACKOFF_BASE_MS = 30_000
@@ -153,9 +154,22 @@ export function rejectedOnlyByViolationKeys(rec: StoredRecord): boolean {
   try { canonicalize(wire); return true } catch { return false }
 }
 
+const tooLarge = (canonical: string, body: string) => utf8Length(canonical) > CANONICAL_MAX_BYTES || utf8Length(body) > REQUEST_MAX_BYTES
+
+/**
+ * 이전 판(0.4.15-demo까지)의 작은 크기 한도에 걸려 거절됐지만 지금 한도에는 들어가는 기록인가(2026-12-26 3자 검토 나-1).
+ * 앱은 보내기 전에, 서버는 저장 전에 거절하므로 서버에 남은 것이 없다. 원본을 줄이거나 고치지 않고 그대로 다시 보낸다.
+ * 교사가 전송을 누를 때만 다시 보낸다(자동 재전송 아님). 서버가 아직 예전 한도이면 같은 사유로 다시 거절되고 저장되지 않는다.
+ */
+export function rejectedByOldSizeLimit(rec: StoredRecord): boolean {
+  if (rec.envelope.uploadStatus !== 'rejected' || rec.envelope.lastErrorCode !== 'PAYLOAD_TOO_LARGE') return false
+  const wire = wirePayload(rec.payload)
+  try { return !tooLarge(canonicalize(wire), buildRequestBody(wire)) } catch { return false }
+}
+
 /** 교사의 '대기 기록 지금 전송'으로 다시 보낼 수 있는 거절 기록 */
 export function resendableRejected(rec: StoredRecord): boolean {
-  return rejectedOnlyByUndefinedKeys(rec) || rejectedOnlyByViolationKeys(rec) || rejectedOnlyByUnsupportedSchema(rec) || rejectedClassSessionNotAllowed(rec)
+  return rejectedByOldSizeLimit(rec) || rejectedOnlyByUndefinedKeys(rec) || rejectedOnlyByViolationKeys(rec) || rejectedOnlyByUnsupportedSchema(rec) || rejectedClassSessionNotAllowed(rec)
 }
 
 export async function submitRecord(rec: StoredRecord, deps: SubmitDeps): Promise<SubmitResult> {
@@ -180,7 +194,7 @@ export async function submitRecord(rec: StoredRecord, deps: SubmitDeps): Promise
     return { outcome: { kind: 'rejected', code }, patch: { ...base, ...keep, uploadStatus: 'rejected', lastErrorCode: code, nextRetryAt: null } }
   }
   const body = buildRequestBody(wire)
-  if (utf8Length(canonical) > CANONICAL_MAX_BYTES || utf8Length(body) > REQUEST_MAX_BYTES) {
+  if (tooLarge(canonical, body)) {
     return { outcome: { kind: 'rejected', code: 'PAYLOAD_TOO_LARGE' }, patch: { ...base, ...keep, uploadStatus: 'rejected', lastErrorCode: 'PAYLOAD_TOO_LARGE', nextRetryAt: null } }
   }
   const localHash = await sha256Hex(canonical)

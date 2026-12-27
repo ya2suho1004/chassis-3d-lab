@@ -132,8 +132,8 @@ describe('ack 검증과 상태 전이 (설계 15 §5)', () => {
     const r = await submitRecord(record({ localSaveStatus: 'unpersisted' }), deps(fetch))
     expect(calls).toHaveLength(0); expect(r.outcome.kind).toBe('skipped')
   })
-  test('canonical 32 KiB 초과는 보내지 않고 rejected(PAYLOAD_TOO_LARGE)', async () => {
-    const big = { ...payload, clientAppVersion: 'x'.repeat(40_000) } as RecordPayload
+  test('canonical 64 KiB 초과는 보내지 않고 rejected(PAYLOAD_TOO_LARGE)', async () => {
+    const big = { ...payload, clientAppVersion: 'x'.repeat(66_000) } as RecordPayload
     const { fetch, calls } = fakeFetch(async () => json(await okAck()))
     const r = await submitRecord({ ...record(), payload: big }, deps(fetch))
     expect(calls).toHaveLength(0); expect(r.patch.uploadStatus).toBe('rejected'); expect(r.patch.lastErrorCode).toBe('PAYLOAD_TOO_LARGE')

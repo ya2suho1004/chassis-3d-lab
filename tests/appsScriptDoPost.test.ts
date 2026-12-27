@@ -78,16 +78,16 @@ describe('doPost — 설계 15 §3~§5 수신 계약 (시트 모의)', () => {
     const { post } = server()
     expect(post(reqOf(P), 'text/plain; charset=utf-8').ok).toBe(true)
   })
-  test('D09 크기 경계: 전체 48 KiB 초과(본문 검사)와 canonical 32 KiB 초과(정규형 검사) 모두 PAYLOAD_TOO_LARGE, 잘림 없음', () => {
+  test('D09 크기 경계: 전체 80 KiB 초과(본문 검사)와 canonical 64 KiB 초과(정규형 검사) 모두 PAYLOAD_TOO_LARGE, 잘림 없음', () => {
     const { svc, post } = server()
     const ev = (i: number, extra: Record<string, string>) => ({ eventId: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, sequence: i + 1, elapsedMs: i * 10, type: 'answerSubmitted', ...extra })
     const huge = { ...P, stepEvents: Array.from({ length: 200 }, (_, i) => ev(i, { stepId: 's'.repeat(64), reasonCode: 'r'.repeat(64), itemId: 'i'.repeat(64), feedbackKey: 'f'.repeat(64) })) }
     const hugeBody = reqOf(huge)
-    expect(Buffer.byteLength(hugeBody, 'utf8')).toBeGreaterThan(48 * 1024)
+    expect(Buffer.byteLength(hugeBody, 'utf8')).toBeGreaterThan(80 * 1024)
     expect(post(hugeBody)).toMatchObject({ ok: false, code: 'PAYLOAD_TOO_LARGE', retryable: false })
-    const mid = { ...P, stepEvents: Array.from({ length: 150 }, (_, i) => ev(i, { stepId: 's'.repeat(64), reasonCode: 'r'.repeat(30) })) }
+    const mid = { ...P, stepEvents: Array.from({ length: 200 }, (_, i) => ev(i, { stepId: 's'.repeat(64), reasonCode: 'r'.repeat(64), itemId: 'i'.repeat(60) })) }
     const midBody = reqOf(mid)
-    expect(Buffer.byteLength(midBody, 'utf8')).toBeLessThan(48 * 1024); expect(Buffer.byteLength(midBody, 'utf8')).toBeGreaterThan(32 * 1024)
+    expect(Buffer.byteLength(midBody, 'utf8')).toBeLessThan(80 * 1024); expect(Buffer.byteLength(midBody, 'utf8')).toBeGreaterThan(65 * 1024)
     expect(post(midBody)).toMatchObject({ ok: false, code: 'PAYLOAD_TOO_LARGE', retryable: false, recordId: P.recordId })
     const okSize = { ...P, stepEvents: Array.from({ length: 60 }, (_, i) => ev(i, { stepId: 'press' })) }
     expect(post(reqOf(okSize)).ok).toBe(true)

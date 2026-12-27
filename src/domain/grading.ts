@@ -103,13 +103,16 @@ export function createResponseSheet(task: ApprovedTask): ResponseSheet {
 const INTEGER_RE = /^-?\d+$/
 const NUMBER_RE = /^-?\d+(\.\d+)?$/
 
+/** 숫자 답의 최대 글자 수. 기록 계약의 firstInput·finalInput maxLength와 같다. 넘는 답이 든 기록은 서버가 통째로 거절한다(3자 검토 나-1) */
+export const NUMBER_INPUT_MAX = 24
+
 /** 입력 문자열을 정책에 맞게 해석. 실패하면 reasonCode. */
 function parseNumeric(raw: string, policy: string | null): { value: number } | { reasonCode: SubmitReason } {
   if (policy === 'integer') {
-    if (!INTEGER_RE.test(raw)) return { reasonCode: 'FORMAT_INTEGER_REQUIRED' }
+    if (raw.length > NUMBER_INPUT_MAX || !INTEGER_RE.test(raw)) return { reasonCode: 'FORMAT_INTEGER_REQUIRED' }
     return { value: Number(raw) }
   }
-  if (!NUMBER_RE.test(raw)) return { reasonCode: 'FORMAT_NUMBER_REQUIRED' }
+  if (raw.length > NUMBER_INPUT_MAX || !NUMBER_RE.test(raw)) return { reasonCode: 'FORMAT_NUMBER_REQUIRED' }
   return { value: Number(raw) }
 }
 

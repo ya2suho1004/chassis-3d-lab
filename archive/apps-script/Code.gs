@@ -6,8 +6,8 @@
 // 설정이 비거나 잘못되면 신규 접수를 닫는다(fail-closed, B4). 기존 정본 행은 저장 payload까지 다시 검증한다(B5). record 1.0.0·1.1.0을 버전별 스키마로 검증한다(B8).
 var PROTOCOL_VERSION = '1';
 var SUPPORTED_RECORD_VERSIONS = ['1.0.0', '1.1.0', '1.2.0', '1.3.0'];
-var REQUEST_MAX_BYTES = 48 * 1024;
-var CANONICAL_MAX_BYTES = 32 * 1024;
+var REQUEST_MAX_BYTES = 80 * 1024; // 2026-12-27(결정 D58) 48 → 80
+var CANONICAL_MAX_BYTES = 64 * 1024; // 2026-12-27(결정 D58) 32 → 64. 사건 200개·계산 60줄을 다 채운 기록(약 59 KiB)이 들어간다
 var MAX_STEP_EVENTS = 200;
 var HEADER = ['recordId', 'receiptId', 'acceptedAt', 'payloadHash', 'payloadJson'];
 var HEX64_RE = /^[0-9a-f]{64}$/;

@@ -135,7 +135,7 @@ describe('계산기 기록(계산기 설계 §3·§4)', () => {
   })
   test('예산을 넘으면 계산 기록을 뒤에서부터 덜고 넘침을 표시한다(사건은 그대로)', () => {
     let run = fullRun()
-    while (run.events.length < 120) run = appendEvent(run, { type: 'feedbackShown', feedbackKind: 'guidance', feedbackKey: 'guidance_padding' }).run
+    while (run.events.length < 200) run = appendEvent(run, { type: 'feedbackShown', feedbackKind: 'guidance', feedbackKey: 'guidance_padding'.padEnd(64, '_'), itemId: 'i'.repeat(50) }).run
     for (let i = 0; i < 60; i++) run = logCalculation(run, { expression: `${'1'.repeat(70)}+${i}`, result: '1111111111', error: null })
     const p = buildRecordPayload(run, demoSession, { completedAtIso: '2026-10-21T13:10:00Z', completionStatus: 'completed' })
     expect(bytes(p)).toBeLessThanOrEqual(RECORD_BYTES_BUDGET)
