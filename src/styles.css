@@ -324,6 +324,7 @@ button.g-save.bad { font:inherit; font-weight:700; color:#fff; background:#b3261
 /* 인트로(로고·셔터)·로딩 화면(설계 2026-11-03) */
 .intro { position:fixed; inset:0; z-index:100; background:linear-gradient(#0a0e16 50%, #111418 50%); color:#fff; overflow:hidden; cursor:pointer; user-select:none; -webkit-tap-highlight-color:transparent; }
 .intro:focus { outline:none; }
+.intro:focus-visible::after { content:''; position:absolute; inset:6px; border:4px solid #ffd54f; border-radius:12px; pointer-events:none; } /* 키보드로 고른 자리(D64). outline은 셔터 그림이 덮어서 그림 위에 따로 그린다. 손가락으로 누를 때는 나오지 않는다 */
 .intro .ia { position:absolute; inset:0; width:100%; height:100%; }
 .intro-logo { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; animation:intro-logo 1.7s ease both; }
 .ia-logo { width:min(520px, 80vw); height:auto; }

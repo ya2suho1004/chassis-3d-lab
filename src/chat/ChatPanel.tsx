@@ -53,7 +53,7 @@ export function ChatPanel({ conversation, sessionCode, anonymousStudentCode, rec
         ))}
       </div>
       <div className="chatinput">
-        <textarea value={text} maxLength={CHAT_QUESTION_MAX} rows={2} placeholder="질문을 쓰세요(300자 이내)" onChange={(e) => conversation.setDraft(e.target.value)}
+        <textarea aria-label="AI 교관에게 할 질문" value={text} maxLength={CHAT_QUESTION_MAX} rows={2} placeholder="질문을 쓰세요(300자 이내)" onChange={(e) => conversation.setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }} />
         <button className="primary" onClick={() => void send()} disabled={busy || !text.trim()}>{busy ? '보내는 중' : '보내기'}</button>
       </div>
