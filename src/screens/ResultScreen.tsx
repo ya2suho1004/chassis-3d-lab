@@ -2,6 +2,7 @@
 // "실습장으로 이동"(수행 뒤 둘러보기) 또는 "마치기"(시작 화면). 화면 이름(result)과 구성요소 이름은 그대로 쓴다.
 // 기록(payload)에는 아무것도 더하지 않는다. 정리 글·공식은 app/debrief.ts.
 // 2단계(설계 2-4): 검사 통과한 수행이면 뜰 때 한 번 AI 정리를 부르고 12초 기다린다. 오지 않거나 실패하면 규칙 정리. AI 글은 화면 상태뿐(기록·기기 저장 없음).
+import { packRecord } from '../app/recordFile'
 import { useEffect, useMemo, useState } from 'react'
 import { buildRecordPayload, type RecordPayload, type SessionContext } from '../domain/record'
 import { resolveResultPayload } from '../app/resultPayload'
@@ -106,11 +107,11 @@ export function ResultScreen({ sound, session, run, completionStatus, envelope, 
     if (endStep({ unsaved, confirmed: confirmLeave }) === 'confirm') return setConfirmLeave(true)
     onEnd()
   }
-  /** 저장 실패일 때만: 확정 원본을 기록 파일(JSON)로 내려받아 선생님께 전달한다(예전 결과 화면의 파일 이름 규칙 그대로) */
+  /** 저장 실패일 때만: 확정 원본을 묶은 기록 파일로 내려받아 선생님께 전달한다(열어도 정답이 보이지 않게 — app/recordFile.ts. 예전 결과 화면의 파일 이름 규칙 그대로) */
   const downloadRecord = () => {
     if (!frozenPayload) return
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(frozenPayload, null, 2)], { type: 'application/json' }))
+    a.href = URL.createObjectURL(new Blob([packRecord(frozenPayload)], { type: 'application/json' }))
     a.download = `record-${session.anonymousStudentCode}-${session.recordId.slice(0, 8)}.json`
     a.click()
   }
@@ -154,7 +155,7 @@ export function ResultScreen({ sound, session, run, completionStatus, envelope, 
             {onRetrySave && <button className="primary" onClick={() => void retry()} disabled={retrying}>{retrying ? '저장 중…' : '다시 저장'}</button>}
             {frozenPayload && <button onClick={downloadRecord}>기록 파일 내려받기</button>}
           </div>
-          <p className="small">{frozenPayload ? '계속 안 되면 기록 파일을 내려받아 선생님께 전달하세요.' : '계속 안 되면 선생님께 알려 주세요.'} 손실 방지를 보장하지는 않아요.</p>
+          <p className="small">{frozenPayload ? '계속 안 되면 기록 파일을 내려받아 선생님께 전달하세요. 파일을 열어도 내용은 보이지 않아요.' : '계속 안 되면 선생님께 알려 주세요.'} 손실 방지를 보장하지는 않아요.</p>
         </div>
       )}
       <section className="card" aria-label="내 답">

@@ -11,13 +11,15 @@ import { App } from '../src/App'
 import { findDraftForCode, pointerDraftSession, unfinishedLine } from '../src/app/saveRecovery'
 import { createDemoSession, listTasks } from '../src/app/session'
 import { caseKey, PRESET_KEY } from '../src/app/teacherPreset'
-import { createTaskRun, serializeRun } from '../src/domain/taskEngine'
+import { buildRecordPayload } from '../src/domain/record'
+import { createTaskRun, rehydrateRun, requestHint, serializeRun } from '../src/domain/taskEngine'
 import { openRepository, type Draft, type Repository } from '../src/records/repository'
 import { AvatarScreen } from '../src/screens/AvatarScreen'
 import { IntroScreen } from '../src/screens/IntroScreen'
 import { LabScreen } from '../src/screens/LabScreen'
 import { ResumeScreen } from '../src/screens/ResumeScreen'
 import { StartScreen } from '../src/screens/StartScreen'
+import { TakenScreen } from '../src/screens/TakenScreen'
 import { button, findAll, mount, settle, textOf, type El } from './helpers/hookDriver'
 
 const tasks = listTasks()
@@ -123,8 +125,56 @@ describe('학번을 넣고 시작할 때', () => {
     expect(now().type).toBe(ResumeScreen)
     expect(now().props.draft.recordId).toBe(d.recordId)
     resumeButton(now(), '이어서 하기')()
+    await settle()
     expect(now().type).toBe(LabScreen)
     expect(now().props.session.recordId).toBe(d.recordId)
+  })
+  test('두 창(3자 검토 나-4): 나중 창이 이어 하면 먼저 창은 저장할 때 멈추고, 멈춤 화면에서 시작 화면으로 간다', async () => {
+    const repo = await openRepository()
+    const d = await leave(repo, draftOf('2734'))
+    const [first, second] = [await openApp(), await openApp()]
+    for (const now of [first, second]) {
+      await enter(now(), '2734')
+      resumeButton(now(), '이어서 하기')()
+      await settle()
+      expect(now().type).toBe(LabScreen)
+    }
+    // 먼저 창의 과제 화면이 저장하면 거절되고, LabScreen이 받은 알림이 App을 멈춤 화면으로 바꾼다
+    expect(await first().props.repo.saveDraft(d)).toMatchObject({ status: 'failed', errorCode: 'OPENED_ELSEWHERE' })
+    expect((await second().props.repo.saveDraft(d)).status).toBe('saved')
+    first().props.onTakenOver('opened')
+    expect(first().type).toBe(TakenScreen)
+    expect(text(renderToStaticMarkup(first()))).toMatch(/나중에 연 창으로 가서 계속하세요/)
+    expect(text(renderToStaticMarkup(first()))).not.toContain('2734')
+    first().props.onStart()
+    expect(first().type).toBe(StartScreen)
+    expect(repo.getCurrentRecordId()).toBe(d.recordId)
+  })
+  test('이어 하기 화면을 띄워 둔 사이 다른 창에서 더 했으면 그만큼 나아간 수행으로 이어 간다', async () => {
+    const repo = await openRepository()
+    const d = await leave(repo, draftOf('2734'))
+    const now = await openApp()
+    await enter(now(), '2734')
+    const more = requestHint(rehydrateRun(d.snapshot), 'a1').run
+    expect((await repo.saveDraft({ ...d, snapshot: serializeRun(more) })).status).toBe('saved')
+    resumeButton(now(), '이어서 하기')()
+    await settle()
+    expect(now().type).toBe(LabScreen)
+    expect(now().props.run.hintCount).toBe(1)
+  })
+  test('이어 하기 화면을 띄워 둔 사이 다른 창에서 끝냈으면 이어 하지 않고 까닭을 알린다', async () => {
+    const repo = await openRepository()
+    const d = await leave(repo, draftOf('2734'))
+    const now = await openApp()
+    await enter(now(), '2734')
+    const run = rehydrateRun(d.snapshot)
+    expect((await repo.freezeRecord(buildRecordPayload(run, d.session, { completedAtIso: '2026-12-26T02:00:00.000Z', completionStatus: 'aborted' }))).status).toBe('saved')
+    resumeButton(now(), '이어서 하기')()
+    await settle()
+    expect(now().type).toBe(ResumeScreen)
+    expect(now().props.notice).toMatch(/이미 끝냈어요/)
+    expect(text(renderToStaticMarkup(now()))).toContain('이미 끝냈어요')
+    expect(await repo.listDrafts()).toHaveLength(0)
   })
   test('새 수행 시작 뒤에도 하던 초안이 남고, 같은 학번으로 다시 찾는다', async () => {
     const repo = await openRepository()

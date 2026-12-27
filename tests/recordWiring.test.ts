@@ -159,7 +159,7 @@ describe('고친 값 경고(마무리 §3)', () => {
 describe('고칠 목록·경고 제목(마무리 §4·§6)', () => {
   const task = code('src/screens/TaskScreen.tsx')
   test('안내 없음에서 마지막 최초 답이 오답이어도 그 설명에 고치기 목록을 붙인다(같은 show·같은 키)', () => {
-    expect(task).toMatch(/const lastFirst = run\.difficultyMode === 'unguided' && !answerFeedbackAllowed\(run\)/)
+    expect(task).toMatch(/const lastFirst = before\.difficultyMode === 'unguided' && !answerFeedbackAllowed\(before\)/)
     expect(task).toMatch(/text: feedbackFor\(task, res\.feedbackKey, itemId\), \.\.\.\(lastFirst \? \{ fixItems: wrongIds \} : \{\}\) \}, res\.feedbackKey, itemId\)/)
     expect(task).toMatch(/if \(lastFirst && wrongIds\.length > 0\)/)
   })
