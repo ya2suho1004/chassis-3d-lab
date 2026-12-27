@@ -18,7 +18,7 @@ export function fitsTestCar(v: { w: number; d: number; h: number }): boolean {
   return near(v.w, TEST_CAR_SPEC.w) && near(v.d, TEST_CAR_SPEC.d) && near(v.h, TEST_CAR_SPEC.h)
 }
 
-export function TestCarModel({ highlight, onWheels, brakeLights = false }: { highlight?: boolean; onWheels: (front: THREE.Object3D[], rear: THREE.Object3D[]) => void; brakeLights?: boolean }) {
+export function TestCarModel({ highlight, onWheels, brakeLights = false }: { highlight?: boolean; onWheels: (front: THREE.Object3D[], rear: THREE.Object3D[], body: THREE.Object3D | null) => void; brakeLights?: boolean }) {
   const gltf = useGLTF(TEST_CAR_URL, false, true)
   const scene = useMemo(() => gltf.scene.clone(true), [gltf.scene])
   const glow = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffb74d', emissive: '#ff8f00', emissiveIntensity: 0.35, roughness: 0.4 }), [])
@@ -58,7 +58,7 @@ export function TestCarModel({ highlight, onWheels, brakeLights = false }: { hig
 
   useLayoutEffect(() => {
     const pick = (names: readonly string[]) => names.map((n) => scene.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o)
-    onWheels(pick(TEST_CAR_WHEELS.front), pick(TEST_CAR_WHEELS.rear))
+    onWheels(pick(TEST_CAR_WHEELS.front), pick(TEST_CAR_WHEELS.rear), scene.getObjectByName('Body') ?? null)
   }, [scene, onWheels])
 
   return <primitive object={scene} />
