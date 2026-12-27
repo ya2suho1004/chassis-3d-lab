@@ -259,7 +259,7 @@ describe('목적지 표식(설계 §4.5) — 안내 있음에서만', () => {
     expect(beacon).toContain('useEffect(() => { last.current = null }, [x, z])') // 목적지가 바뀌면 비운다
   })
   test('화살표는 걷기 조작이 되는 상태에서만 그린다(대화·가까이 보기·연습·기록 창·작업 목록·질문 창에서는 없다). 누를 수 없고 낭독에서 뺀다', () => {
-    expect(lab).toContain('{requiredNow && !talking && !viewing && !practicing && !recording && !drawerOpen && !chatOpen && <div ref={goalArrow} className="g-goalarrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 4l15 8-15 8 4-8z" fill="currentColor" /></svg></div>}')
+    expect(lab).toContain('{requiredNow && !talking && !viewing && !practicing && !recording && !drawerOpen && !chatOpen && <div key="goal-arrow" ref={goalArrow} className="g-goalarrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 4l15 8-15 8 4-8z" fill="currentColor" /></svg></div>}')
     expect(css).toMatch(/\.g-goalarrow \{[^}]*pointer-events:none; visibility:hidden; opacity:0;[^}]*\}/)
     expect(css).toMatch(/\.g-goalarrow \{[^}]*z-index:3;[^}]*\}/) // 캔버스(0) 위, HUD(4 이상) 아래
   })

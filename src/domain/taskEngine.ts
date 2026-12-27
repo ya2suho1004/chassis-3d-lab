@@ -411,7 +411,12 @@ export function serializeRun(run: TaskRun): RunSnapshot {
   return { ...rest, lastElapsedMs: lastElapsedOf(run), snapshotVersion: 1, serializedAtWallMs: depsOf(run).now() }
 }
 
-/** 새로고침·재시작 뒤 복원. 경과시간은 마지막 이벤트에서 이어 가고, 복원 이벤트와 resumeCount를 남긴다. */
+/** 롤러 모터가 돌고 있는 구간: MOTOR ON 단계를 마친 뒤부터 MOTOR OFF를 누르기 전까지 */
+const motorRunning = (completedSteps: string[], offProgress: OffSubStep[]) => completedSteps.includes('motor') && !offProgress.includes('motorOff') && !completedSteps.includes('off')
+
+/** 새로고침·재시작 뒤 복원. 경과시간은 마지막 이벤트에서 이어 가고, 복원 이벤트와 resumeCount를 남긴다.
+ *  모터는 새로고침 전 그대로 켜 둔다(결정 D59). 꺼 두면 끝난 '모터' 단계를 다시 할 수 없고(같은 단계가 두 번 든 기록은 서버가 거절), 위험 행동을 세지 못한다.
+ *  저장된 motorOn은 쓰지 않는다. 0.4.16-demo까지 복원하며 꺼 둔 초안이 남아 있을 수 있어 단계 기록에서 정한다 */
 export function rehydrateRun(snap: RunSnapshot, deps: EngineDeps = defaultDeps()): TaskRun {
   const { lastElapsedMs, snapshotVersion: _v, serializedAtWallMs, ...rest } = snap
   const now = deps.now()
@@ -420,7 +425,8 @@ export function rehydrateRun(snap: RunSnapshot, deps: EngineDeps = defaultDeps()
   const noWallClock = typeof serializedAtWallMs !== 'number'
   const clockWentBack = !noWallClock && now < serializedAtWallMs
   const timeQuality: TaskRun['timeQuality'] = rest.timeQuality === 'uncertain' || clockWentBack || noWallClock ? 'uncertain' : 'resumed'
-  const base: TaskRun = { ...rest, offProgress: rest.offProgress ?? [], calculatorLog: rest.calculatorLog ?? [], calculatorLogTruncated: rest.calculatorLogTruncated ?? false, startedAtMs: now - lastElapsedMs, pausedAtMs: null, paused: false, motorOn: false, resumeCount: rest.resumeCount + 1, timeQuality }
+  const offProgress = rest.offProgress ?? []
+  const base: TaskRun = { ...rest, offProgress, calculatorLog: rest.calculatorLog ?? [], calculatorLogTruncated: rest.calculatorLogTruncated ?? false, startedAtMs: now - lastElapsedMs, pausedAtMs: null, paused: false, motorOn: motorRunning(rest.completedSteps, offProgress), resumeCount: rest.resumeCount + 1, timeQuality }
   depsByRun.set(base, deps)
   return appendEvent(base, { type: 'resumed', reasonCode: 'restored' }).run
 }

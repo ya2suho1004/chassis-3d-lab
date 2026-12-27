@@ -55,7 +55,7 @@ describe('일시중지·재개 — 활성 학습시간', () => {
     expect(after.events.at(-1)?.elapsedMs).toBe(25_000) // 20초 + 5초
   })
 
-  test('복원 시 모터 작동 같은 순간 장비 상태는 안전한 정지 상태로 돌아간다', () => {
+  test('모터를 켜지 않은 수행은 복원해도 꺼져 있다 — 저장된 모터 값이 아니라 단계 기록으로 정한다(켠 뒤의 복원은 motorResume.test.ts, 결정 D59)', () => {
     clock = 0
     let r = createTaskRun(task, { difficultyMode: 'guided' }, deps)
     for (const id of ['ppe', 'tire', 'equip', 'enter']) r = attempt(r, { type: 'step', stepId: id }, aid()).run
