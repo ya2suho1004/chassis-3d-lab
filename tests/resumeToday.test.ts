@@ -62,7 +62,7 @@ describe('이어 하기 화면', () => {
   const text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
   test('수행 정보 줄에 차시가 들어간다', () => {
-    expect(text(render({}))).toContain(`코드 2211 · ${tasks[2]!.title} · 5차시 정리 · 안내 없음`)
+    expect(text(render({}))).toContain(`학번 2211 · ${tasks[2]!.title} · 5차시 정리 · 안내 없음`)
   })
   test('오늘 과제 줄과 주소 안내는 받은 것만 보이고, 버튼은 그대로', () => {
     const plain = text(render({}))

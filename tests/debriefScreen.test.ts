@@ -48,9 +48,9 @@ describe('정리 화면 — 구성', () => {
   })
   test('내 답 표와 정답 숨김 안내는 그대로', () => {
     const t = text(render())
-    expect(t).toContain('최초 답')
+    expect(t).toContain('처음 답')
     expect(t).toContain('최종 답')
-    expect(t).toContain('정답 값은 교사 화면에서 확인합니다')
+    expect(t).toContain('정답 값이 궁금하면 선생님께 물어보세요')
   })
   test('시연·리허설 세션: 기록 한 줄은 "기록을 이 기기에 저장했어요."', () => {
     expect(text(render())).toContain('기록을 이 기기에 저장했어요.')
@@ -62,8 +62,8 @@ describe('정리 화면 — 구성', () => {
   })
   test('기록 없이 하기: 지금 문구 그대로', () => {
     const t = text(render({ noRecord: true, envelope: null }))
-    expect(t).toContain('기록 없이 한 수행 — 이 기기에 저장하거나 보내지 않았습니다')
-    expect(t).toContain('기록 없이 한 수행이라 결과는 이 화면에만 보입니다. 화면을 나가면 사라집니다.')
+    expect(t).toContain('기록 없이 한 수행 — 이 기기에 저장하거나 보내지 않았어요')
+    expect(t).toContain('기록 없이 한 수행이라 결과는 이 화면에만 보여요. 화면을 나가면 사라져요.')
     expect(t).not.toContain('기록을 이 기기에 저장했어요.')
     expect(render({ noRecord: true, envelope: null })).not.toContain('>처음 화면으로</button>')
   })
@@ -129,7 +129,7 @@ describe('정리 화면 — 저장 실패', () => {
     const t = text(render({ run: f.run, completionStatus: f.completionStatus, envelope: null, saveError: 'QUOTA', frozenPayload: f.payload, onRetrySave: async () => null }))
     expect(t).not.toContain('실습장으로 이동')
     expect(t).toContain('기록 파일 내려받기')
-    expect(t).toContain('계속 안 되면 기록 파일을 내려받아 선생님께 전달하세요. 손실 방지를 보장하지는 않습니다.')
+    expect(t).toContain('계속 안 되면 기록 파일을 내려받아 선생님께 전달하세요. 손실 방지를 보장하지는 않아요.')
     expect(t).not.toMatch(/CSV|JSON 내려받기/)
   })
   test('저장 성공·기록 없이 하기에는 내려받기가 없다', () => {
@@ -153,7 +153,7 @@ describe('정리 화면 — 저장 실패', () => {
   })
   test('저장 실패면 "실습장으로 이동"이 없고 다시 저장과 마치기만 있다', () => {
     const t = text(render({ envelope: null, saveError: 'QUOTA', onRetrySave: async () => null }))
-    expect(t).toContain('이 기기에 확정 기록을 저장하지 못했습니다 (QUOTA)')
+    expect(t).toContain('이 기기에 기록을 저장하지 못했어요 (QUOTA)')
     expect(t).toContain('다시 저장')
     expect(t).toContain('마치기')
     expect(t).not.toContain('실습장으로 이동')
@@ -201,25 +201,25 @@ describe('정리 화면 — 내 답 표 가림(2026-11-17)', () => {
     expect(z).toContain('240')
     expect(z).toContain('199')
     expect(z).not.toMatch(/[✓✗]/)
-    expect(z).not.toContain('최초 정답')
-    expect(z).not.toContain('최초 판정 정오')
+    expect(z).not.toContain('처음 정답')
+    expect(z).not.toContain('처음 판정 정오')
     expect(z).toContain(ANSWER_TABLE_WITHHELD_LINE)
     expect(ANSWER_TABLE_WITHHELD_LINE).toBe('과제를 끝까지 마치면 맞았는지 볼 수 있어요.')
-    expect(z).toContain('정답 값은 교사 화면에서 확인합니다')
+    expect(z).toContain('정답 값이 궁금하면 선생님께 물어보세요')
   })
   test('안내 있음의 중단: ✓✗와 두 줄이 그대로', () => {
     const z = text(tableZone(partial('guided')))
     expect(z).toContain('✓')
     expect(z).toContain('✗')
-    expect(z).toContain('최초 정답')
-    expect(z).toContain('최초 판정 정오')
+    expect(z).toContain('처음 정답')
+    expect(z).toContain('처음 판정 정오')
     expect(z).not.toContain(ANSWER_TABLE_WITHHELD_LINE)
   })
   test('검사 통과: ✓와 두 줄이 그대로', () => {
     for (const mode of ['guided', 'unguided'] as const) {
       const z = text(tableZone(render({ run: doneRun(mode) })))
       expect(z).toContain('✓')
-      expect(z).toContain('최초 정답')
+      expect(z).toContain('처음 정답')
       expect(z).not.toContain(ANSWER_TABLE_WITHHELD_LINE)
     }
   })

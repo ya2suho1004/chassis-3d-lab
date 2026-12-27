@@ -51,6 +51,7 @@ import { addToCodex, loadCodex } from '../app/codexStore'
 import { CodexWindow } from './CodexWindow'
 import type { DifficultyMode } from '../domain/taskEngine'
 import { chatStepIdFor } from '../app/stepDisplayOrder'
+import { codeLabel } from '../app/session'
 
 const NEAR_RADIUS = 1.3
 const NPC_RADIUS = 2.0
@@ -112,7 +113,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
   /** 도감(설계 2026-11-16 도감 창 §3-3): 들어올 때 이 기기에 남긴 그 코드의 목록으로 채운다. 기록 없이 하기는 읽지도 쓰지도 않는다(그 수행 동안만) */
   const [codex, setCodex] = useState<string[]>(() => (noRecord ? [] : loadCodex(session.anonymousStudentCode, layout.equipment.map((e) => e.id))))
   const [codexOpen, setCodexOpen] = useState(false)
-  const codexNote = noRecord ? '기록 없이 하기라서 도감을 저장하지 않습니다(이번에만 모읍니다).' : '이 기기에만 남고 연구 기록·서버에는 보내지 않습니다.'
+  const codexNote = noRecord ? '기록 없이 하기라서 도감을 저장하지 않아요(이번에만 모아요).' : '이 기기에만 남고 연구 기록이나 서버로 보내지 않아요.'
   const [npcOpen, setNpcOpen] = useState(false)
   const [npcError, setNpcError] = useState<string | null>(null)
   /** 품질 단계(설계 07 §7-5): 터치 기기(태블릿·폰)는 '낮음'(실시간 그림자·화면 효과 끔, 해상도 1배 — 빛과 구운 바닥 그림자는 그대로)으로 시작, 교사·학생이 바꿀 수 있다 */
@@ -126,7 +127,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
   const onFps = useCallback((fps: number) => {
     if (shouldAutoLower({ low: lowSpecRef.current, locked: quality0.locked, userChose: userChoseQuality.current, fps })) {
       setLowSpecRaw(true)
-      setQualityNote(`화면이 느려(${Math.round(fps)} fps) 품질을 낮췄습니다. 메뉴에서 바꿀 수 있습니다.`)
+      setQualityNote('화면이 느려서 품질을 낮췄어요. 메뉴에서 바꿀 수 있어요.')
       setTimeout(() => setQualityNote(null), 6000)
     }
   }, [quality0.locked])
@@ -254,9 +255,9 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
   const discCheck = () => {
     const v = Number(discAnswer.replace(',', '.'))
     if (!discAnswer.trim() || !Number.isFinite(v)) return setDiscMsg({ ok: false, text: '숫자로 적어 주세요(예: 0.04).' })
-    if (!checkRunout(v, discCase)) return setDiscMsg({ ok: false, text: '다시 읽어 보세요. 한 바퀴 돌리는 동안 가장 큰 값 − 가장 작은 값입니다.' })
-    if (!discVerdict) return setDiscMsg({ ok: false, text: '측정값은 맞습니다. 판정(양호·불량)도 골라 주세요.' })
-    if (discVerdict !== verdictFor(v, spec.runoutMaxMm)) return setDiscMsg({ ok: false, text: '판정이 기준과 다릅니다. 적은 측정값을 규정값과 다시 비교하세요.' })
+    if (!checkRunout(v, discCase)) return setDiscMsg({ ok: false, text: '다시 읽어 보세요. 한 바퀴 돌리는 동안 가장 큰 값 − 가장 작은 값이에요.' })
+    if (!discVerdict) return setDiscMsg({ ok: false, text: '측정값은 맞아요. 판정(양호·불량)도 골라 주세요.' })
+    if (discVerdict !== verdictFor(v, spec.runoutMaxMm)) return setDiscMsg({ ok: false, text: '판정이 기준과 달라요. 적은 측정값을 규정값과 다시 비교하세요.' })
     setDiscMsg({ ok: true, text: practiceOkText('런아웃', v, discCase.tir, spec.runoutMaxMm, discVerdict) })
   }
   /** 차동기어 백래시 연습(기록 없음, 값은 연습용) — 차동기어 작업대 근처에서 연다 */
@@ -275,9 +276,9 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
   const blCheck = () => {
     const v = Number(blAnswer.replace(',', '.'))
     if (!blAnswer.trim() || !Number.isFinite(v)) return setBlMsg({ ok: false, text: '숫자로 적어 주세요(예: 0.12).' })
-    if (!checkBacklash(v, blCase)) return setBlMsg({ ok: false, text: '다시 읽어 보세요. 한쪽 끝까지 민 자리와 반대쪽 끝까지 민 자리의 차이입니다.' })
-    if (!blVerdict) return setBlMsg({ ok: false, text: '측정값은 맞습니다. 판정(양호·불량)도 골라 주세요.' })
-    if (blVerdict !== verdictFor(v, spec.backlashMaxMm)) return setBlMsg({ ok: false, text: '판정이 기준과 다릅니다. 적은 측정값을 규정값과 다시 비교하세요.' })
+    if (!checkBacklash(v, blCase)) return setBlMsg({ ok: false, text: '다시 읽어 보세요. 한쪽 끝까지 민 자리와 반대쪽 끝까지 민 자리의 차이예요.' })
+    if (!blVerdict) return setBlMsg({ ok: false, text: '측정값은 맞아요. 판정(양호·불량)도 골라 주세요.' })
+    if (blVerdict !== verdictFor(v, spec.backlashMaxMm)) return setBlMsg({ ok: false, text: '판정이 기준과 달라요. 적은 측정값을 규정값과 다시 비교하세요.' })
     setBlMsg({ ok: true, text: practiceOkText('백래시', v, blCase.bl, spec.backlashMaxMm, blVerdict) })
   }
   const blStop = () => {
@@ -285,7 +286,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
     if (!st.push) return
     st.push = 0
     // 피니언을 안 잡고 밀어 기어가 같이 돌았으면 알려 준다
-    if (!st.held && Math.abs(st.p - blPushFrom.current) > 1e-6) setBlMsg({ ok: false, text: '피니언까지 같이 돌아 바늘이 멈추지 않았습니다. 이대로는 백래시를 읽을 수 없어요.' })
+    if (!st.held && Math.abs(st.p - blPushFrom.current) > 1e-6) setBlMsg({ ok: false, text: '피니언까지 같이 돌아 바늘이 멈추지 않았어요. 이대로는 백래시를 읽을 수 없어요.' })
   }
   const pushHold = (dir: number) => ({
     onPointerDown: (ev: React.PointerEvent) => { (ev.target as HTMLElement).setPointerCapture?.(ev.pointerId); blPushFrom.current = blSt.current.p; blSt.current.push = dir },
@@ -479,7 +480,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
                   <button onClick={() => { setUiStyle('classic'); setMenuOpen(false) }}>기본 화면(패널)으로</button>
                   {!run && !after && <button onClick={() => { setUiStyle('classic'); setTeacherTool('review'); setMenuOpen(false) }}>배치 눈검토(교사)</button>}
                   {!run && !after && <button onClick={() => { setUiStyle('classic'); setTeacherTool('survey'); setMenuOpen(false) }}>실측 입력(교사)</button>}
-                  <p className="small">실제 배치 아님(개발용 임시 배치). 제동력 구역 일부 실측, 나머지는 손 스케치 비례·가정.</p>
+                  <p className="small">실제 실습장과 배치가 다를 수 있어요.</p>
                 </div>
               )}
             </div>
@@ -516,7 +517,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
               </div>
             )}
 
-            <div className="g-hud" hidden={practicing || viewing || recording}>{moving ? '이동 중…' : nearIds.length ? `근처: ${nearIds.map((id) => shortLabel(layout.equipment.find((e) => e.id === id)?.label)).join(', ')}` : viewMode === 'first' ? '왼쪽 조이스틱으로 걷기 · 화면을 끌어 둘러보기 · 가운데 점을 장비에 맞추기' : '왼쪽 조이스틱이나 바닥 탭으로 이동 · 끌어서 화면 돌리기'}</div>
+            <div className="g-hud" hidden={practicing || viewing || recording}>{moving ? '이동 중…' : nearIds.length ? `근처: ${nearIds.map((id) => shortLabel(layout.equipment.find((e) => e.id === id)?.label)).join(', ')}` : viewMode === 'first' ? '왼쪽 조이스틱으로 걷기 · 화면을 끌어 둘러보기 · 가운데 점을 장비에 맞추기' : '왼쪽 조이스틱이나 바닥을 눌러 이동 · 끌어서 화면 돌리기'}</div>
 
             {viewMode === 'first' && <div className={`g-reticle ${aimId ? 'on' : ''}`} aria-hidden />}
             {viewMode === 'first' && aimId && (
@@ -532,7 +533,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
             {discOpen && (
               <div className="g-practice" role="dialog" aria-label="디스크 런아웃 연습">
                 <div className="g-practice-head"><b>디스크 런아웃 연습</b><span className="small">기록 없음 · 연습용 값(실측 아님)</span><button className="g-x" aria-label="연습 닫기" onClick={() => { discCtl.current.spin = 0; setDiscOpen(false) }}>✕</button></div>
-                <p className="small">디스크를 천천히 돌려 바늘이 가장 작게 가는 곳에서 영점을 맞추고, 다시 한 바퀴 돌리며 가장 크게 가는 값(런아웃)을 읽어 적습니다. 1눈금 = 0.01 mm.</p>
+                <p className="small">디스크를 천천히 돌려 바늘이 가장 작게 가는 곳에서 영점을 맞추고, 다시 한 바퀴 돌리며 가장 크게 가는 값(런아웃)을 읽어 적어요. 1눈금 = 0.01 mm.</p>
                 <p className="g-spec">규정값(정비 한계): 런아웃 {fmtMm(spec.runoutMaxMm)} mm 이하 · {PRACTICE_SPEC_SOURCE}</p>
                 <div className="g-practice-row">
                   <button {...spinHold(1)}>⟳ 누르는 동안 돌리기</button>
@@ -552,7 +553,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
             {blOpen && (
               <div className="g-practice" role="dialog" aria-label="차동기어 백래시 연습">
                 <div className="g-practice-head"><b>차동기어 백래시 연습</b><span className="small">기록 없음 · 연습용 값(실측 아님)</span><button className="g-x" aria-label="연습 닫기" onClick={() => { blSt.current.push = 0; setBlOpen(false) }}>✕</button></div>
-                <p className="small">게이지는 링기어 이빨 면에 직각으로 대 두었습니다. 링기어를 한쪽 끝까지 밀었다가 반대쪽 끝까지 밀어, 바늘이 오간 폭(백래시)을 적습니다. 1눈금 = 0.01 mm.</p>
+                <p className="small">게이지는 링기어 이빨 면에 직각으로 대 두었어요. 링기어를 한쪽 끝까지 밀었다가 반대쪽 끝까지 밀어, 바늘이 오간 폭(백래시)을 적어요. 1눈금 = 0.01 mm.</p>
                 <p className="g-spec">규정값(정비 한계): 백래시 {fmtMm(spec.backlashMaxMm)} mm 이하 · {PRACTICE_SPEC_SOURCE}</p>
                 <div className="g-practice-row">
                   <button {...pushHold(-1)}>◀ 누르는 동안 밀기</button>
@@ -591,7 +592,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
             <IntroArt phase="open" dim />
             <b>실습장 준비 중…</b>
             <div className="g-bar"><span style={{ width: `${Math.round(progress)}%` }} /></div>
-            <small>{Math.round(progress)}% · 처음 한 번만 조금 걸립니다</small>
+            <small>{Math.round(progress)}% · 처음 한 번만 조금 걸려요</small>
             <p className="g-tip"><b>TIP</b>{tips[tipIdx % tips.length]}</p>
           </div>
         )}
@@ -650,7 +651,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
         {codexOpen && <CodexWindow equipment={layout.equipment} collected={codex} note={codexNote} onClose={closeCodex} />}
         {avatarEdit && (
           <div className="av-overlay warm" role="dialog" aria-modal="true" aria-label="캐릭터 다시 꾸미기">
-            <AvatarScreen initial={profile} editing saveNote={noRecord ? '기록 없이 하기라서 캐릭터도 저장하지 않습니다.' : '이 기기에만 저장되고 연구 기록·서버에는 보내지 않습니다.'}
+            <AvatarScreen initial={profile} editing saveNote={noRecord ? '기록 없이 하기라서 캐릭터도 저장하지 않아요.' : '이 기기에만 저장되고 연구 기록이나 서버로 보내지 않아요.'}
               onDone={(p) => { onProfileChange?.(p); setAvatarEdit(false) }} onCancel={() => setAvatarEdit(false)} />
           </div>
         )}
@@ -661,9 +662,9 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
   return (
     <main className="screen lab">
       <header className="topbar">
-        <div><b>섀시정비 실습실 (개발용 임시 배치)</b> · {noRecord ? '기록 안 됨' : `코드 ${session.anonymousStudentCode}`} · 도감 {codex.length}/{layout.equipment.length} <button className="link codex-openbtn" aria-haspopup="dialog" disabled={sceneQuiet} onClick={openCodex}>도감 보기</button></div>
+        <div><b>섀시정비 실습실</b> · {noRecord ? '기록 안 됨' : codeLabel(session)} · 도감 {codex.length}/{layout.equipment.length} <button className="link codex-openbtn" aria-haspopup="dialog" disabled={sceneQuiet} onClick={openCodex}>도감 보기</button></div>
         <div className="small">
-          <span className="warnchip">실제 배치 아님 · layoutConfirmed=false</span>
+          <span className="warnchip">실제 실습장과 배치가 다를 수 있어요</span>
           {after && <button className="link" onClick={() => onEnd?.()}>마치기</button>}
           {run && <button className="link" onClick={toggleDisplay}>{displayMode === 'threeD' ? '도식 모드로' : '3D 모드로'}</button>}
           {displayMode === 'threeD' && !reviewOpen && <button className="link" onClick={() => setUiStyle('game')}>게임 화면으로</button>}
@@ -689,8 +690,8 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
               <button onClick={() => goTo(layout.studentStart)}>시작점으로</button>
             </div>
             <div className="hud">
-              <span>바닥을 탭하면 걸어가고, 드래그로 회전, 두 손가락으로 확대</span>
-              {moving ? <span>이동 중…</span> : nearIds.length ? <span>근처: {nearIds.map((id) => layout.equipment.find((e) => e.id === id)?.label).join(', ')}</span> : <span>장비를 탭하면 설명이 나옵니다</span>}
+              <span>바닥을 누르면 걸어가고, 끌면 회전, 두 손가락으로 확대</span>
+              {moving ? <span>이동 중…</span> : nearIds.length ? <span>근처: {nearIds.map((id) => layout.equipment.find((e) => e.id === id)?.label).join(', ')}</span> : <span>장비를 누르면 설명이 나와요</span>}
               {requiredNow && !nearIds.includes(requiredNow) && <span className="need">다음 단계 장비로 이동: {layout.equipment.find((e) => e.id === requiredNow)?.label}</span>}
             </div>
           </section>
@@ -702,11 +703,11 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
               <b>{selected.label}</b> <span className="small">[{BASIS_LABEL[selected.basis] ?? selected.basis}]</span>
               <p>{selected.info}</p>
               <p className="small">참고 사진 {selected.photos.join('·') || '없음'} · 도감 {codex.includes(selected.id) ? '등록됨' : ''}</p>
-              {selected.interactive && <p className="small">작동 과제 장비. 접근점에 서면 과제 패널의 해당 단계를 수행할 수 있습니다.</p>}
+              {selected.interactive && <p className="small">과제에 쓰는 장비예요. 가까이 가면 과제 칸에서 이 장비의 단계를 할 수 있어요.</p>}
               {selected.kind === 'lift' && (
                 <p>
                   <button onClick={() => toggleLift(selected.id)}>{raisedLifts.includes(selected.id) ? '리프트 내리기' : '리프트 올리기'}</button>{' '}
-                  <span className="small">보기 전용(과제 기록에 남지 않음). 실제로는 올리기 전 주변을 확인하고, 올린 뒤 안전 고리를 겁니다.</span>
+                  <span className="small">보기 전용이에요(과제 기록에 남지 않아요). 실제로는 올리기 전 주변을 확인하고, 올린 뒤 안전 고리를 걸어요.</span>
                 </p>
               )}
               <button className="link" onClick={() => setSelectedId(null)}>닫기</button>
@@ -726,23 +727,23 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
 
           {!run && !reviewOpen && (
             <div className="card npc">
-              <b>NPC 교관</b>
+              <b>교관</b>
               {after ? (
                 <p>{DONE_LINE}</p>
               ) : npcOpen ? (
                 nearNpc ? (
                   <>
                     <p>오늘 작업지시서: {panelWorkOrder(task.taskId)} 과제: <b>{task.title}</b></p>
-                    <p className="small">과제를 받으면 수행 번호가 발급되고 이 기기에 초안이 저장됩니다.</p>
+                    {!noRecord && <p className="small">과제를 받으면 하는 일이 이 기기에 저장돼요.</p>}
                     {npcError && <p className="error">{npcError}</p>}
-                    <button className="primary" onClick={async () => { const err = await onReceiveTask(); setNpcError(err) }}>과제 수령</button>
+                    <button className="primary" onClick={async () => { const err = await onReceiveTask(); setNpcError(err) }}>과제 받기</button>
                   </>
                 ) : (
-                  <p>교관에게 더 가까이 가세요(바닥을 탭해 이동). 시작점 근처 주황색 사람입니다.</p>
+                  <p>교관에게 더 가까이 가세요. 바닥을 누르면 걸어가요. 형광 연두색 조끼를 입은 사람이에요.</p>
                 )
               ) : (
                 <>
-                  <p>먼저 실습장을 둘러보고 장비를 탭해 도감을 채우세요. 준비되면 교관에게 가서 과제를 받습니다.</p>
+                  <p>먼저 실습장을 둘러보고 장비를 눌러 도감을 채우세요. 준비되면 교관에게 가서 과제를 받아요.</p>
                   <button onClick={() => setNpcOpen(true)}>교관과 대화하기</button>
                 </>
               )}
@@ -761,7 +762,6 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
           )}
         </section>
       </div>
-      <p className="small">임시 배치 근거: 제동력 구역 일부 실측(2026-10-21), 나머지는 손 스케치 비례·가정. 실측 뒤 교사 재대조 전까지 실제 학교 재현이 아닙니다.</p>
       {codexOpen && <CodexWindow equipment={layout.equipment} collected={codex} note={codexNote} onClose={closeCodex} />}
     </main>
   )

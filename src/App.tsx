@@ -10,7 +10,7 @@ import { StartScreen } from './screens/StartScreen'
 import { ResultScreen } from './screens/ResultScreen'
 import { ResumeScreen } from './screens/ResumeScreen'
 import { LabScreen } from './screens/LabScreen'
-import { listTasks } from './app/session'
+import { codeLabel, listTasks } from './app/session'
 import { retryFreeze } from './app/saveRecovery'
 import { AvatarScreen } from './screens/AvatarScreen'
 import { IntroScreen } from './screens/IntroScreen'
@@ -140,7 +140,7 @@ export function App({ classLink }: { classLink?: ClassLinkTaken } = {}) {
 
   if (!introDone && intro !== 'none') return <IntroScreen plan={intro} onDone={() => setIntroDone(true)} />
   if (screen.name === 'loading') return <main className="screen"><p>저장소를 여는 중…</p></main>
-  if (screen.name === 'storageError') return <main className="screen"><p className="error">이 기기의 저장소(IndexedDB)를 열 수 없습니다: {screen.message}</p><p className="small">시크릿 모드이거나 브라우저가 저장을 막고 있을 수 있습니다. 일반 창(시크릿 모드가 아닌 창)이나 다른 기기에서 다시 열어 보세요. 그래도 안 되면 선생님께 알려 주세요.</p></main>
+  if (screen.name === 'storageError') return <main className="screen"><p className="error">이 기기의 저장소(IndexedDB)를 열 수 없어요: {screen.message}</p><p className="small">시크릿 모드이거나 브라우저가 저장을 막고 있을 수 있어요. 일반 창(시크릿 모드가 아닌 창)이나 다른 기기에서 다시 열어 보세요. 그래도 안 되면 선생님께 알려 주세요.</p></main>
 
   // 이어 할 초안이 새 수업 주소의 오늘 과제와 다르면 사실만 알리고 주소를 못 읽었으면 안내한다(설계 2026-11-14 §7)
   if (screen.name === 'resume') {
@@ -178,7 +178,7 @@ export function App({ classLink }: { classLink?: ClassLinkTaken } = {}) {
 
   if (screen.name === 'avatar') {
     const { session, task, mode, noRecord, runRepo } = screen
-    return <AvatarScreen initial={screen.initial} saveNote={noRecord ? '기록 없이 하기라서 캐릭터도 저장하지 않습니다.' : `이 기기에 코드 ${session.anonymousStudentCode}의 캐릭터로 저장되고, 연구 기록·서버에는 보내지 않습니다.`}
+    return <AvatarScreen initial={screen.initial} saveNote={noRecord ? '기록 없이 하기라서 캐릭터도 저장하지 않아요.' : `이 기기에 ${codeLabel(session)}의 캐릭터로 저장되고, 연구 기록이나 서버로 보내지 않아요.`}
       onDone={(profile) => { if (!noRecord) saveAvatar(session.anonymousStudentCode, profile); setScreen({ name: 'lab', session, task, mode, run: null, noRecord, runRepo, profile, after: null }) }} />
   }
 
@@ -200,7 +200,7 @@ export function App({ classLink }: { classLink?: ClassLinkTaken } = {}) {
         onReceiveTask={async () => {
           const run = createTaskRun(task, { difficultyMode: mode, displayMode: 'threeD' })
           const r = await runRepo.saveDraft({ recordId: session.recordId, session, snapshot: serializeRun(run), savedAt: new Date().toISOString() })
-          if (r.status === 'failed') return `이 기기에 초안을 저장하지 못했습니다 (${r.errorCode}). 저장 공간·시크릿 모드를 확인한 뒤 다시 시도하세요.`
+          if (r.status === 'failed') return `이 기기에 저장하지 못했어요 (${r.errorCode}). 저장 공간·시크릿 모드를 확인한 뒤 다시 시도하세요.`
           runRepo.setCurrentRecordId(session.recordId)
           setScreen({ ...screen, run })
           return null

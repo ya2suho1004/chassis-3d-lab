@@ -46,6 +46,9 @@ export function entryKindFor(sessionCode: string): EntryKind {
   return sessionDef(sessionCode)?.kind === 'rehearsal' ? 'virtualCode' : 'studentNumber'
 }
 
+/** 화면에 보이는 '학번 2211'·'가상 코드 D-01' */
+export const codeLabel = (s: { sessionCode: string; anonymousStudentCode: string }): string => `${ENTRY_TEXT[entryKindFor(s.sessionCode)].word} ${s.anonymousStudentCode}`
+
 export function validateStudentCode(raw: string, sessionCode: string = DEFAULT_SESSION_CODE): { ok: true; code: string } | { ok: false; reason: string } {
   const kind = entryKindFor(sessionCode)
   const code = kind === 'virtualCode' ? raw.trim().toUpperCase() : raw.trim()
@@ -103,7 +106,14 @@ export function guidanceFor(run: TaskRun): { stepId: string; text: string } | nu
   return step ? { stepId: step.stepId, text: step.instruction } : null
 }
 
-export function feedbackFor(task: ApprovedTask, key: string | null | undefined): FeedbackText | null {
-  if (!key) return null
-  return task.feedback[key] ?? null
+/** 조향각 설명의 '[좌/우]' 자리에 들어갈 말. 자료는 두 칸이 한 설명을 같이 쓴다 */
+const SIDE_WORD: Record<string, string> = { leftAngle: '좌', rightAngle: '우' }
+
+/** itemId: 답을 틀린 칸. 어느 칸인지 모르면 좌·우를 빼고 쓴다 */
+export function feedbackFor(task: ApprovedTask, key: string | null | undefined, itemId?: string): FeedbackText | null {
+  const f = key ? task.feedback[key] : undefined
+  if (!f) return null
+  if (!f.what.includes('[좌/우] ')) return f
+  const side = itemId ? SIDE_WORD[itemId] : undefined
+  return { ...f, what: f.what.replace('[좌/우] ', side ? `${side} ` : '') }
 }

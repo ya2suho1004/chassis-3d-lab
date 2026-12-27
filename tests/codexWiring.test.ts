@@ -56,7 +56,7 @@ describe('창', () => {
     expect(lab).toContain("import { CodexWindow } from './CodexWindow'")
   })
   test('저장 방식 안내: 기록 없이 하기는 저장하지 않는다고, 아니면 이 기기에만', () => {
-    expect(lab).toContain("const codexNote = noRecord ? '기록 없이 하기라서 도감을 저장하지 않습니다(이번에만 모읍니다).' : '이 기기에만 남고 연구 기록·서버에는 보내지 않습니다.'")
+    expect(lab).toContain("const codexNote = noRecord ? '기록 없이 하기라서 도감을 저장하지 않아요(이번에만 모아요).' : '이 기기에만 남고 연구 기록이나 서버로 보내지 않아요.'")
   })
   test('열린 동안 조작 안내 카드를 숨긴다(닫지는 않는다 — 도감을 닫으면 다시 보인다)', () => {
     expect(lab).toMatch(/\{loadedOnce && guideOpen && !talking && !recording && !codexOpen && \(/)

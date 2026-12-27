@@ -59,7 +59,7 @@ describe('과제 패널의 기록 창(§3)', () => {
     expect(task).toMatch(/if \(record && shown && !switched\) reveal\(\)/)
     // 창 밖 단계 버튼이 연 창의 경고: 창이 맨 위로 되돌린 뒤(개발 모드 StrictMode의 두 번째 효과 포함) 다음 그림 때 끌어온다(재확인 G4)
     expect(task).toMatch(/else if \(record && shown && revealOnOpen\.current\) requestAnimationFrame\(reveal\)/)
-    expect(task).toContain('창을 닫고 ${far} 접근점으로 이동한 뒤 다시 누르세요.')
+    expect(task).toContain('창을 닫고 ${far} 가까이 간 뒤 다시 누르세요.')
   })
 })
 
@@ -160,11 +160,11 @@ describe('고칠 목록·경고 제목(마무리 §4·§6)', () => {
   const task = code('src/screens/TaskScreen.tsx')
   test('안내 없음에서 마지막 최초 답이 오답이어도 그 설명에 고치기 목록을 붙인다(같은 show·같은 키)', () => {
     expect(task).toMatch(/const lastFirst = run\.difficultyMode === 'unguided' && !answerFeedbackAllowed\(run\)/)
-    expect(task).toMatch(/text: feedbackFor\(task, res\.feedbackKey\), \.\.\.\(lastFirst \? \{ fixItems: wrongIds \} : \{\}\) \}, res\.feedbackKey, itemId\)/)
+    expect(task).toMatch(/text: feedbackFor\(task, res\.feedbackKey, itemId\), \.\.\.\(lastFirst \? \{ fixItems: wrongIds \} : \{\}\) \}, res\.feedbackKey, itemId\)/)
     expect(task).toMatch(/if \(lastFirst && wrongIds\.length > 0\)/)
   })
   test('정지·상승·차량 빼기: 순서 오류와 안전 오류 제목을 나눈다', () => {
-    expect(task).toMatch(/title: `\$\{kind === 'safety' \? '안전 위반' : '순서가 틀렸습니다'\} — \$\{OFF_LABEL\[action\]\}`/)
+    expect(task).toMatch(/title: `\$\{kind === 'safety' \? '안전 위반' : '순서가 틀렸어요'\} — \$\{OFF_LABEL\[action\]\}`/)
   })
 })
 

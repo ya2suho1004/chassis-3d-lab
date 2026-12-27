@@ -72,7 +72,7 @@ export function AvatarScreen({ initial, editing = false, saveNote, onDone, onCan
           </Canvas>
           </SceneGuard>
         </section>
-        <p className="small">미리보기를 손가락으로 끌면 캐릭터가 돌아갑니다.</p>
+        <p className="small">미리보기를 손가락으로 끌면 캐릭터가 돌아가요.</p>
         </div>
         <section className="av-options">
           <h2>닉네임</h2>
@@ -95,7 +95,7 @@ export function AvatarScreen({ initial, editing = false, saveNote, onDone, onCan
           <Swatches name="피부색" items={SKINS} value={p.skin} onPick={(v) => set('skin', v)} />
           <h2>눈 색</h2>
           <Swatches name="눈 색" items={EYES} value={p.eye} onPick={(v) => set('eye', v)} />
-          <p className="small">실습복은 친환경자동차과 실습복으로 정해져 있습니다. {saveNote}</p>
+          <p className="small">실습복은 친환경자동차과 실습복으로 정해져 있어요. {saveNote}</p>
           <div className="row">
             <button className="primary" onClick={() => onDone(p)}>{editing ? '이대로 바꾸기' : '이대로 시작'}</button>
             {onCancel && <button onClick={onCancel}>닫기</button>}

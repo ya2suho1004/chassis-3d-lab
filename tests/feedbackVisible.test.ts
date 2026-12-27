@@ -10,8 +10,8 @@ import { FeedbackBox } from '../src/screens/FeedbackBox'
 
 describe('안내 상자', () => {
   test('값이 필요하다는 안내에는 그 칸으로 가는 버튼이 있다', () => {
-    const html = renderToStaticMarkup(createElement(FeedbackBox, { className: 'x', shown: { kind: 'guidance', title: '이 단계를 끝내려면 값을 먼저 입력하세요', text: null, plain: '축중 입력이 필요합니다.', focusItem: 'axleWeight' }, onFocusItem: () => {} }))
-    expect(html).toContain('축중 입력이 필요합니다.')
+    const html = renderToStaticMarkup(createElement(FeedbackBox, { className: 'x', shown: { kind: 'guidance', title: '이 단계를 끝내려면 값을 먼저 입력하세요', text: null, plain: '축중 입력이 필요해요.', focusItem: 'axleWeight' }, onFocusItem: () => {} }))
+    expect(html).toContain('축중 입력이 필요해요.')
     expect(html).toMatch(/입력칸으로/)
   })
   test('칸 정보가 없는 안내에는 버튼이 없고, 무엇·왜·어떻게를 그대로 보인다', () => {
@@ -26,7 +26,7 @@ describe('안내 상자', () => {
     expect(renderToStaticMarkup(createElement(FeedbackBox, { className: 'x', shown }))).not.toMatch(/안내 닫기/)
   })
   test('다시 확인할 항목 안내에는 항목마다 고치기 버튼이 있다(처리 함수가 있을 때만)', () => {
-    const shown = { kind: 'explanatory' as const, title: '최초 응답이 모두 저장되었습니다', text: null, plain: '다시 확인할 항목: 좌측 바퀴 조향각.', fixItems: ['leftAngle', 'radius'] }
+    const shown = { kind: 'explanatory' as const, title: '처음 답을 모두 저장했어요', text: null, plain: '다시 확인할 항목: 좌측 바퀴 조향각.', fixItems: ['leftAngle', 'radius'] }
     const h = renderToStaticMarkup(createElement(FeedbackBox, { className: 'x', shown, onFix: () => {} }))
     expect(h).toContain('>고치기: 좌측 바퀴 조향각</button>')
     expect(h).toContain('>고치기: 최소회전반경(m)</button>')

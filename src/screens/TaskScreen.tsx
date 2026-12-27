@@ -1,7 +1,7 @@
-import { ITEM_LABEL } from '../app/resultLabels'
+import { ITEM_LABEL, safetyIssueText } from '../app/resultLabels'
 import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
-import { feedbackFor, guidanceFor } from '../app/session'
+import { codeLabel, feedbackFor, guidanceFor } from '../app/session'
 import { answerFeedbackAllowed } from '../domain/feedbackPolicy'
 import type { RecordPayload, SessionContext } from '../domain/record'
 import { attempt, calculatorKindOf, logCalculation, markFeedbackShown, pauseRun, requestHint, resumeRun, serializeRun, submitResponse, type OffSubStep, type TaskRun } from '../domain/taskEngine'
@@ -61,7 +61,7 @@ export interface TaskContext {
 
 // 항목 표시 이름은 app/resultLabels(결과 화면과 같은 이름)
 const DIR_LABEL = { left: '좌회전', right: '우회전' } as const
-const ISSUE_LABEL: Record<string, string> = { STEP_NOT_COMPLETED: '단계 미완료', UNANSWERED: '미응답', FINAL_INCORRECT: '최종 답 오답', NOT_EVALUABLE: '채점 불가', SAFETY_NOT_SATISFIED: '안전 조건 미충족' }
+const ISSUE_LABEL: Record<string, string> = { STEP_NOT_COMPLETED: '단계 미완료', UNANSWERED: '미응답', FINAL_INCORRECT: '최종 답 오답', NOT_EVALUABLE: '채점 불가' }
 
 const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -240,7 +240,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
     // 덮는 '다시 확인할 항목' 목록은 기억해 두고 경고에도 같은 고치기 버튼을 붙인다(검토 M1·M2)
     const list = shown?.fixItems ? shown : null
     listUnderWarning.current = list
-    setShown({ kind: 'guidance', title: '고친 값을 아직 입력하지 않았습니다', text: null, plain: `${left.map((i) => ITEM_LABEL[i] ?? i).join(', ')} 칸 옆 입력을 눌러야 저장됩니다. 그대로 두려면 ${again}.`, focusItem: left[0], ...(list ? { fixItems: list.fixItems } : {}) })
+    setShown({ kind: 'guidance', title: '고친 값을 아직 입력하지 않았어요', text: null, plain: `${left.map((i) => ITEM_LABEL[i] ?? i).join(', ')} 칸 옆 ‘입력’을 눌러야 저장돼요. 그대로 두려면 ${again}.`, focusItem: left[0], ...(list ? { fixItems: list.fixItems } : {}) })
     return true
   }
   /** 창 닫기(✕·Esc·닫기): 고친 값 경고를 먼저 거친다. 경고가 덮었던 '다시 확인할 항목' 목록은 되돌린다. 단계 완료로 닫히는 길은 doStep이 closeRecord를 바로 부른다(목록도 비움) */
@@ -262,7 +262,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
   }
   const doStep = (stepId: string) => {
     const far = needsMove(stepId)
-    if (far) return setShown({ kind: 'guidance', title: '장비로 이동하세요', text: null, plain: record ? `창을 닫고 ${far} 접근점으로 이동한 뒤 다시 누르세요.` : `${far} 접근점에 서야 이 단계를 할 수 있습니다. 바닥을 탭해 이동하세요.` })
+    if (far) return setShown({ kind: 'guidance', title: '장비로 이동하세요', text: null, plain: record ? `창을 닫고 ${far} 가까이 간 뒤 다시 누르세요.` : `${far} 가까이 가야 이 단계를 할 수 있어요. 바닥을 눌러 이동하세요.` })
     // 창 밖(큰 버튼·작업 목록 줄)에서 기록 단계를 끝내려는데 이미 입력한 답을 고친 값이 입력 전이면 바로 끝내지 않고 한 번 알린다(검증 결함 2). 게임 화면은 그 단계 창을 열고 창 안에서 알린다
     if (record !== stepId && !unsavedWarned && unsavedEdits(run, inputs, recordItems(task, stepId)).length > 0) {
       // warnUnsaved는 이 렌더의 shown(누르기 직전 안내)을 읽으므로 openRecord와 같은 핸들러에서 불러도 덮을 목록을 잃지 않는다(재검토 Minor 1-b)
@@ -275,7 +275,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
     if (res.outcome === 'completed') { setRun(res.run); setShown(null); if (record === stepId) closeRecord(); return }
     if (res.outcome === 'blocked') {
       const kind = res.reasonCode?.startsWith('SAFETY_') ? 'safety' : 'explanatory'
-      return show(res.run, { kind, title: kind === 'safety' ? '안전 위반 — 진행이 막혔습니다' : '순서가 틀렸습니다', text: feedbackFor(task, res.feedbackKey) }, res.feedbackKey)
+      return show(res.run, { kind, title: kind === 'safety' ? '안전 위반 — 진행이 막혔어요' : '순서가 틀렸어요', text: feedbackFor(task, res.feedbackKey) }, res.feedbackKey)
     }
     if (res.outcome === 'incomplete') {
       const item = res.reasonCode?.replace('NEEDS_RESPONSE_', '') ?? ''
@@ -299,14 +299,14 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
   // off 단계 하위 행동(U2): 정지 → 주변 재확인 → 상승 → 이탈. 근접 게이팅은 off 단계 장비(조작부) 기준.
   const doOffSub = (action: OffSubStep) => {
     const far = needsMove('off')
-    if (far) return setShown({ kind: 'guidance', title: '장비로 이동하세요', text: null, plain: `${far} 접근점에 서야 이 단계를 할 수 있습니다.` })
+    if (far) return setShown({ kind: 'guidance', title: '장비로 이동하세요', text: null, plain: `${far} 가까이 가야 이 단계를 할 수 있어요.` })
     const res = attempt(run, { type: 'subStep', stepId: 'off', action }, newId())
     if (res.outcome === 'eventLimit') return showLimit(res.run)
     if (res.outcome === 'completed') { setRun(res.run); setShown({ kind: 'guidance', title: OFF_LABEL[action], text: null, plain: offSubText(run.difficultyMode, action) }); return }
     if (res.outcome === 'blocked') {
       // 순서 오류(ORDER_)와 안전 오류(SAFETY_)를 엔진 집계와 같게 나눈다(Codex 회의 지적 7)
       const kind = res.reasonCode?.startsWith('SAFETY_') ? 'safety' : 'explanatory'
-      return show(res.run, { kind, title: `${kind === 'safety' ? '안전 위반' : '순서가 틀렸습니다'} — ${OFF_LABEL[action]}`, text: feedbackFor(task, res.feedbackKey) }, res.feedbackKey)
+      return show(res.run, { kind, title: `${kind === 'safety' ? '안전 위반' : '순서가 틀렸어요'} — ${OFF_LABEL[action]}`, text: feedbackFor(task, res.feedbackKey) }, res.feedbackKey)
     }
     setRun(res.run)
   }
@@ -316,7 +316,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
     if (res.outcome === 'eventLimit') return showLimit(res.run)
     if (res.outcome === 'blocked') return show(res.run, { kind: 'safety', title: `안전 위반 — ${label}`, text: feedbackFor(task, res.feedbackKey) }, res.feedbackKey)
     if (res.outcome !== 'ignored') { setRun(res.run); return setShown(null) }
-    setShown({ kind: 'guidance', title: label, text: null, plain: '지금 상태에서는 위험하지 않은 행동입니다(기록하지 않음).' })
+    setShown({ kind: 'guidance', title: label, text: null, plain: '지금은 위험하지 않은 행동이에요(기록하지 않아요).' })
   }
 
   const submit = (itemId: string) => {
@@ -325,7 +325,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
     const raw = inputs[itemId] ?? ''
     const res = submitResponse(run, itemId, raw, newId())
     if (res.outcome === 'eventLimit') return showLimit(res.run)
-    if (res.outcome === 'ignored') return setShown({ kind: 'guidance', title: '값을 입력하세요', text: null, plain: `${ITEM_LABEL[itemId]} 칸이 비어 있습니다.` })
+    if (res.outcome === 'ignored') return setShown({ kind: 'guidance', title: '값을 입력하세요', text: null, plain: `${ITEM_LABEL[itemId]} 칸이 비어 있어요.` })
     if (res.outcome === 'invalid') return show(res.run, { kind: 'explanatory', title: '입력 형식 오류', text: null, plain: formatErrorText(res.reasonCode, isTurning) }, null)
     // 저장·맞음 안내는 실제로 채점·저장된 때만(멈춤 중 같은 뜻밖의 결과에는 아무 말도 하지 않는다)
     if (res.outcome !== 'graded') { setRun(res.run); return setShown(null) }
@@ -333,18 +333,18 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
     if (!answerFeedbackAllowed(res.run)) {
       setRun(res.run)
       const remaining = res.run.responses.items.filter((i) => i.firstInput === null && i.firstAnswer === null).length
-      return setShown({ kind: 'guidance', title: `${ITEM_LABEL[itemId]} 입력 저장`, text: null, plain: remaining > 0 ? `저장했습니다. 남은 입력 ${remaining}개를 모두 제출하면 정오를 알려 줍니다.` : '모든 최초 응답이 저장되었습니다.' })
+      return setShown({ kind: 'guidance', title: `${ITEM_LABEL[itemId]} 입력 저장`, text: null, plain: remaining > 0 ? `저장했어요. 남은 ${remaining}칸을 모두 입력하면 맞았는지 알려 줄게요.` : '처음 답을 모두 저장했어요.' })
     }
     // 방금 마지막 최초 응답이 저장됐는가(안내 없음). 그러면 틀린 칸마다 고치기를 붙인다(설계 §6, 마무리 §4) — 그 답이 틀렸을 때도
     const lastFirst = run.difficultyMode === 'unguided' && !answerFeedbackAllowed(run)
     const wrongIds = res.run.responses.items.filter((i) => i.finalCorrect === false).map((i) => i.itemId)
-    if (res.grading?.correct === false) return show(res.run, { kind: 'explanatory', title: `${ITEM_LABEL[itemId]} — 다시 확인하세요`, text: feedbackFor(task, res.feedbackKey), ...(lastFirst ? { fixItems: wrongIds } : {}) }, res.feedbackKey, itemId)
+    if (res.grading?.correct === false) return show(res.run, { kind: 'explanatory', title: `${ITEM_LABEL[itemId]} — 다시 확인하세요`, text: feedbackFor(task, res.feedbackKey, itemId), ...(lastFirst ? { fixItems: wrongIds } : {}) }, res.feedbackKey, itemId)
     setRun(res.run)
     if (lastFirst && wrongIds.length > 0) {
       // 방금 마지막 최초 응답이 저장됨 → 틀린 항목 이름과 고치기 버튼만 보인다(정답은 알려 주지 않음, 설계 §6)
-      return setShown({ kind: 'explanatory', title: '최초 응답이 모두 저장되었습니다', text: null, plain: `다시 확인할 항목: ${wrongIds.map((i) => ITEM_LABEL[i] ?? i).join(', ')}. 해당 칸을 고쳐 다시 입력하면 설명을 보여 줍니다.`, fixItems: wrongIds })
+      return setShown({ kind: 'explanatory', title: '처음 답을 모두 저장했어요', text: null, plain: `다시 확인할 항목: ${wrongIds.map((i) => ITEM_LABEL[i] ?? i).join(', ')}. 그 칸을 고쳐 다시 입력하면 설명을 볼 수 있어요.`, fixItems: wrongIds })
     }
-    setShown({ kind: 'guidance', title: `${ITEM_LABEL[itemId]} 입력 확인`, text: null, plain: '맞습니다. 다음으로 진행하세요.' })
+    setShown({ kind: 'guidance', title: `${ITEM_LABEL[itemId]} 입력 확인`, text: null, plain: '맞아요. 다음으로 가세요.' })
   }
 
   // 계산기(계산기 설계 §2·§3): 과제별 종류, = 는 계산 기록으로(채점·사건과 무관)
@@ -355,7 +355,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
     const res = requestHint(run, newId())
     if (res.outcome === 'eventLimit') return showLimit(res.run)
     const next = task.steps.find((s) => s.stepId === run.nextStepId)
-    show(res.run, { kind: 'hint', title: '힌트', text: null, plain: next ? `다음 할 일: ${next.instruction}` : '남은 단계가 없습니다. NPC 검사를 받으세요.' }, 'hint_next_step')
+    show(res.run, { kind: 'hint', title: '힌트', text: null, plain: next ? `다음 할 일: ${next.instruction}` : '남은 단계가 없어요. 교관 검사를 받으세요.' }, 'hint_next_step')
   }
 
   const inspect = () => {
@@ -439,7 +439,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
   return (
     <main className={embedded ? 'embedded task' : 'screen task'}>
       <header className="topbar">
-        <div><b>{task.title}</b> · {embedded ? '' : `코드 ${session.anonymousStudentCode} · `}{run.difficultyMode === 'guided' ? '안내 있음' : '안내 없음'}</div>
+        <div><b>{task.title}</b> · {embedded ? '' : `${codeLabel(session)} · `}{run.difficultyMode === 'guided' ? '안내 있음' : '안내 없음'}</div>
         <div className="small">{showMarks ? `오류 ${run.errorCount} · ` : ''}안전 위반 {run.safetyViolationCount} · 힌트 {run.hintCount} · {noRecord ? <span>기록 안 됨</span> : <span className={saveStatus === 'failed' ? 'bad' : ''}>{saveStatus === 'saved' ? '이 기기 저장됨' : saveStatus === 'saving' ? '저장 중…' : '저장 실패!'}</span>}{!noRecord && saveStatus === 'failed' && <> <button className="link" onClick={retrySave}>다시 저장</button></>}{run.paused && ' · 일시중지'}</div>
       </header>
 
@@ -448,8 +448,8 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
 
       <section className="npc card">
         {isTurning
-          ? <><b>NPC 교관:</b> 오늘은 최소회전반경을 측정해 산출하고 차량 상태를 판정합니다. 작업지시서: {dirLabel}, 축거 L {m.wheelbaseM} m, r {m.kingpinOffsetM} m.</>
-          : <><b>NPC 교관:</b> 오늘은 뒤축 제동력을 측정해 편차와 합을 계산하고 차량 상태를 판정합니다. 작업지시서: 후륜, 단위 {m.unit}.</>}
+          ? <><b>교관:</b> 오늘은 최소회전반경을 측정해 산출하고 차량 상태를 판정해요. 작업지시서: {dirLabel}, 축거 L {m.wheelbaseM} m, r {m.kingpinOffsetM} m.</>
+          : <><b>교관:</b> 오늘은 뒤축 제동력을 측정해 편차와 합을 계산하고 차량 상태를 판정해요. 작업지시서: 후륜, 단위 {m.unit}.</>}
         {guidance && <div className="guidance">다음 할 일 → <b>{guidance.text}</b></div>}
       </section>
 
@@ -501,10 +501,10 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
                 <label className="radio"><input id={responseInputId('vehicleCondition')} type="radio" name="verdict" disabled={!listIo.open('vehicleCondition')} checked={inputs.vehicleCondition === 'pass'} onChange={() => setInputs({ ...inputs, vehicleCondition: 'pass' })} /> 양호</label>
                 <label className="radio"><input type="radio" name="verdict" disabled={!listIo.open('vehicleCondition')} checked={inputs.vehicleCondition === 'fail'} onChange={() => setInputs({ ...inputs, vehicleCondition: 'fail' })} /> 불량</label>
               </td><td>기준 이하이면 양호</td><td><button onClick={() => submit('vehicleCondition')} disabled={!listIo.open('vehicleCondition')}>입력</button> <span className={`mark ${markClass('vehicleCondition')}`}>{mark('vehicleCondition')}</span></td></tr>
-              <tr><td>산출 근거</td><td colSpan={3}><input value={action} onChange={(e) => setAction(e.target.value)} placeholder="예: L ÷ sin α + r" aria-label="산출 근거" /> <span className="small">(비채점 설명 칸 — 점수·기록 없음)</span></td></tr>
+              <tr><td>산출 근거</td><td colSpan={3}><input value={action} onChange={(e) => setAction(e.target.value)} placeholder="예: L ÷ sin α + r" aria-label="산출 근거" /> <span className="small">(점수에 넣지 않고 기록에도 남지 않아요)</span></td></tr>
             </tbody>
           </table>
-          <p className="small">산출식: R = L ÷ sin α + r (α = 회전할 때 바깥쪽 앞바퀴의 최대 조향각). 소수 첫째 자리까지 적고 둘째 자리는 버립니다.</p>
+          <p className="small">산출식: R = L ÷ sin α + r (α = 회전할 때 바깥쪽 앞바퀴의 최대 조향각). 소수 첫째 자리까지 적고 둘째 자리는 버려요.</p>
           {m.sinTable && <p className="small sintable">{Object.entries(m.sinTable).map(([a, v]) => `sin ${a}° = ${v}`).join(' · ')}</p>}
           <CalculatorPanel kind={calcKind} onEvaluate={logCalc} />
         </section>
@@ -517,10 +517,10 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
             {gauge.hold && <div><span>MAX HOLD</span><b>최대값 고정</b></div>}
             {gauge.measuring && <div><span>MAX HOLD</span><b>측정 중…</b></div>}
           </div>
-          {gauge.hold && <p className="small">임시 표시: 실제 장비의 값 고정 방식은 수리 후 확인 예정(U1). 지금은 페달을 끝까지 밟으면 최대값이 자동으로 고정된다고 가정합니다.</p>}
+          {gauge.hold && <p className="small">페달을 끝까지 밟으면 가장 큰 값이 고정돼요. 실제 장비는 고정되는 방식이 다를 수 있어요.</p>}
           <h3>판독 입력 (정수, {m.unit})</h3>
           {(['axleWeight', 'left', 'right'] as const).map((id) => <NumberField key={id} itemId={id} io={listIo} />)}
-          {gauge.measuring && <p className="small">좌·우 값은 최대값이 고정되면 적을 수 있습니다.</p>}
+          {gauge.measuring && <p className="small">좌·우 값은 최대값이 고정되면 적을 수 있어요.</p>}
 
           <h3>시험 결과 기록표 (섀시 5)</h3>
           <table className="sheet">
@@ -532,10 +532,10 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
                 <label className="radio"><input id={responseInputId('vehicleCondition')} type="radio" name="verdict" disabled={!listIo.open('vehicleCondition')} checked={inputs.vehicleCondition === 'pass'} onChange={() => setInputs({ ...inputs, vehicleCondition: 'pass' })} /> 양호</label>
                 <label className="radio"><input type="radio" name="verdict" disabled={!listIo.open('vehicleCondition')} checked={inputs.vehicleCondition === 'fail'} onChange={() => setInputs({ ...inputs, vehicleCondition: 'fail' })} /> 불량</label>
               </td><td>편차·합 모두 기준 안이면 양호</td><td><button onClick={() => submit('vehicleCondition')} disabled={!listIo.open('vehicleCondition')}>입력</button> <span className={`mark ${markClass('vehicleCondition')}`}>{mark('vehicleCondition')}</span></td></tr>
-              <tr><td>정비 및 조치할 사항</td><td colSpan={3}><input value={action} onChange={(e) => setAction(e.target.value)} placeholder="양호면 '없음'" aria-label="조치" /> <span className="small">(비채점 설명 칸 — 교사 확인 0E: 점수·기록 없음)</span></td></tr>
+              <tr><td>정비 및 조치할 사항</td><td colSpan={3}><input value={action} onChange={(e) => setAction(e.target.value)} placeholder="양호면 '없음'" aria-label="조치" /> <span className="small">(점수에 넣지 않고 기록에도 남지 않아요)</span></td></tr>
             </tbody>
           </table>
-          <p className="small">산출식: 편차 = (큰 값 − 작은 값) ÷ 축중 × 100, 합 = (좌 + 우) ÷ 축중 × 100. 소수 첫째 자리까지 적고 둘째 자리는 버립니다.</p>
+          <p className="small">산출식: 편차 = (큰 값 − 작은 값) ÷ 축중 × 100, 합 = (좌 + 우) ÷ 축중 × 100. 소수 첫째 자리까지 적고 둘째 자리는 버려요.</p>
           <CalculatorPanel kind={calcKind} onEvaluate={logCalc} />
         </section>
         )}
@@ -543,13 +543,13 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
 
       <section className="card">
         <div className="row">
-          <button className="primary" onClick={inspect}>NPC 검사 받기</button>
+          <button className="primary" onClick={inspect}>교관 검사 받기</button>
           <button onClick={() => void finish(run, 'aborted')}>중단하고 끝내기</button>
         </div>
         {inspection && inspection.result !== 'passed' && (
-          <div className="feedback explanatory"><b>NPC: 보완이 필요합니다 ({inspection.issues.length}건)</b>
-            <ul>{inspectionIssueOrder(inspection.issues, shownSteps).map((i, k) => (<li key={k}>{i.kind === 'step' ? stepIssueLabel(task.steps, i.stepId, run.difficultyMode) : i.kind === 'response' ? ITEM_LABEL[i.itemId] ?? i.itemId : i.conditionId}: {ISSUE_LABEL[i.reasonCode] ?? i.reasonCode}{i.kind === 'response' && itemOpen(run, i.itemId, true) && <> <button className="link" onClick={() => fixItem(i.itemId)}>고치기</button></>}</li>))}</ul>
-            {inspection.answersLocked && <p className="small">입력한 답이 맞는지는 모든 칸에 처음 답을 적은 뒤 알려 줍니다.</p>}
+          <div className="feedback explanatory"><b>교관: 더 해야 할 것이 있어요 ({inspection.issues.length}건)</b>
+            <ul>{inspectionIssueOrder(inspection.issues, shownSteps).map((i, k) => (<li key={k}>{i.kind === 'safety' ? safetyIssueText(i.conditionId) : <>{i.kind === 'step' ? stepIssueLabel(task.steps, i.stepId, run.difficultyMode) : ITEM_LABEL[i.itemId] ?? i.itemId}: {ISSUE_LABEL[i.reasonCode] ?? i.reasonCode}</>}{i.kind === 'response' && itemOpen(run, i.itemId, true) && <> <button className="link" onClick={() => fixItem(i.itemId)}>고치기</button></>}</li>))}</ul>
+            {inspection.answersLocked && <p className="small">입력한 답이 맞는지는 모든 칸에 처음 답을 적은 뒤 알려 줄게요.</p>}
           </div>
         )}
       </section>

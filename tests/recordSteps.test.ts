@@ -107,8 +107,8 @@ describe('창 크기·스크롤·빠진 칸 문구', () => {
     expect(scrollDelta(body, { top: 300, bottom: 800 })).toBe(192)
   })
   test('입력을 누르지 않은 칸은 그것을 알린다', () => {
-    expect(missingText('축중', false)).toBe('축중 입력이 필요합니다.')
-    expect(missingText('축중', true)).toBe('축중 칸 옆 입력을 눌러야 저장됩니다.')
+    expect(missingText('축중', false)).toBe('축중 입력이 필요해요.')
+    expect(missingText('축중', true)).toBe('축중 칸 옆 ‘입력’을 눌러야 저장돼요.')
   })
 })
 

@@ -6,11 +6,11 @@ const read = (p: string) => fs.readFileSync(p, 'utf8')
 
 describe('결과 화면: 정답 값 숨기기(§5)', () => {
   const src = read('src/screens/ResultScreen.tsx')
-  test('제시/기준값 칸과 차량 판정(정답) 줄이 없고, 교사 화면 안내가 있다', () => {
+  test('제시/기준값 칸과 차량 판정(정답) 줄이 없고, 선생님께 물어보라는 안내가 있다', () => {
     expect(src).not.toContain('제시/기준값')
     expect(src).not.toContain('차량 판정(정답)')
     expect(src).not.toMatch(/\{i\.presentedValue\}|\{i\.computedReferenceValue\}/)
-    expect(src).toContain('정답 값은 교사 화면에서 확인합니다')
+    expect(src).toContain('정답 값이 궁금하면 선생님께 물어보세요')
   })
 })
 

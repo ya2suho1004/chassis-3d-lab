@@ -119,7 +119,7 @@ describe('화면: 한도에 닿으면 늘 같은 안내', () => {
     ['주변 확인', brakeToEnter, (s) => s.press('주변 확인')],
     ['시동 확인', (m) => ({ ...brakeToEnter(m), completedSteps: ['ppe'], satisfiedSafety: ['s-ppe'] }), (s) => s.press('시동 OFF 확인')],
     ['힌트', brakeToEnter, (s) => s.press('힌트 요청')],
-    ['교관 검사', brakeToEnter, (s) => s.press('NPC 검사 받기')],
+    ['교관 검사', brakeToEnter, (s) => s.press('교관 검사 받기')],
   ]
   for (const mode of MODES) {
     test.each(cases)(`${mode} — %s`, (_n, make, act) => {
@@ -135,7 +135,7 @@ describe('화면: 한도에 닿으면 늘 같은 안내', () => {
     })
   }
 
-  test('모든 답을 낸 뒤(안내 없음, 정오를 알려 주는 때)에도 틀린 답에 맞습니다가 나오지 않는다', () => {
+  test('모든 답을 낸 뒤(안내 없음, 정오를 알려 주는 때)에도 틀린 답에 맞아요가 나오지 않는다', () => {
     let r = brakeToOff('unguided')
     for (const [k, v] of [['deviation', '6.6'], ['sum', '73.3'], ['vehicleCondition', 'pass']] as const) r = answer(r, k, v)
     const s = open(fillTo(r, EVENT_LIMIT))
@@ -146,17 +146,17 @@ describe('화면: 한도에 닿으면 늘 같은 안내', () => {
   test('199개에서는 평소대로 알린다', () => {
     const right = open(fillTo(brakeToEnter('guided'), EVENT_LIMIT - 1))
     right.put('axleWeight', '600')
-    expect(right.shown()!.plain).toBe('맞습니다. 다음으로 진행하세요.')
+    expect(right.shown()!.plain).toBe('맞아요. 다음으로 가세요.')
     expect(right.run().events).toHaveLength(EVENT_LIMIT)
     const wrong = open(fillTo(brakeToEnter('guided'), EVENT_LIMIT - 1))
     wrong.put('axleWeight', '1')
     expect(wrong.shown()!.title).toMatch(/다시 확인하세요/)
     const un = open(fillTo(brakeToEnter('unguided'), EVENT_LIMIT - 1))
     un.put('axleWeight', '1')
-    expect(un.shown()!.plain).toMatch(/^저장했습니다\./)
+    expect(un.shown()!.plain).toMatch(/^저장했어요\./)
     const hz = open(brakeToEnter('guided'))
     hz.press('가속 페달 밟기')
-    expect(hz.shown()!.plain).toMatch(/위험하지 않은 행동입니다/)
+    expect(hz.shown()!.plain).toMatch(/위험하지 않은 행동이에요/)
   })
 
   test('멈춤 중(뜻밖의 결과)에는 맞음·저장·확인·위험하지 않음을 말하지 않는다', () => {
