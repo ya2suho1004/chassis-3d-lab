@@ -50,7 +50,7 @@ describe('실습장 배선 — 수행 뒤', () => {
   })
   test('☰ 메뉴와 기본 화면 머리에 마치기(수행 뒤에만)', () => {
     expect(lab).toContain("{after && <button onClick={() => { setMenuOpen(false); onEnd?.() }}>마치기</button>}")
-    expect(lab).toContain('{after && <button className="link" onClick={() => onEnd?.()}>마치기</button>}')
+    expect(lab).toContain('{after && <button className="link tap" onClick={() => onEnd?.()}>마치기</button>}')
   })
   test('게임 화면 둘러보기 안내 카드에도 마치기(수행 뒤에만, 같은 onEnd)', () => {
     const quest = lab.slice(lab.indexOf('<div className="g-quest-btns"'), lab.indexOf('</div>', lab.indexOf('<div className="g-quest-btns"')))

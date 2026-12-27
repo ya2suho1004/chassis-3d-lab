@@ -667,13 +667,13 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
         <div><b>섀시정비 실습실</b> · {noRecord ? '기록 안 됨' : codeLabel(session)} · 도감 {codex.length}/{layout.equipment.length} <button className="link codex-openbtn" aria-haspopup="dialog" disabled={sceneQuiet} onClick={openCodex}>도감 보기</button></div>
         <div className="small">
           <span className="warnchip">실제 실습장과 배치가 다를 수 있어요</span>
-          {after && <button className="link" onClick={() => onEnd?.()}>마치기</button>}
-          {run && <button className="link" onClick={toggleDisplay}>{displayMode === 'threeD' ? '도식 모드로' : '3D 모드로'}</button>}
-          {displayMode === 'threeD' && !reviewOpen && <button className="link" onClick={() => setUiStyle('game')}>게임 화면으로</button>}
+          {after && <button className="link tap" onClick={() => onEnd?.()}>마치기</button>}
+          {run && <button className="link tap" onClick={toggleDisplay}>{displayMode === 'threeD' ? '도식 모드로' : '3D 모드로'}</button>}
+          {displayMode === 'threeD' && !reviewOpen && <button className="link tap" onClick={() => setUiStyle('game')}>게임 화면으로</button>}
           {!run && !after && !reviewOpen && <button className="link" onClick={() => setTeacherTool('review')}>배치 눈검토(교사)</button>}
           {!run && !after && !reviewOpen && <button className="link" onClick={() => setTeacherTool('survey')}>실측 입력(교사)</button>}
-          {displayMode === 'threeD' && <button className="link" onClick={() => setLabelChoice(labelMode === 'all' ? 'focus' : 'all')}>{labelMode === 'all' ? '이름표 줄이기' : '이름표 모두 보기'}</button>}
-          <label className="inline" title="낮음: 실시간 그림자·화면 효과를 끄고 해상도를 낮춰 태블릿에서 부드럽게(모델·빛은 같음)"><input type="checkbox" checked={lowSpec} onChange={(e) => setLowSpec(e.target.checked)} /> 품질 낮음(태블릿)</label>
+          {displayMode === 'threeD' && <button className="link tap" onClick={() => setLabelChoice(labelMode === 'all' ? 'focus' : 'all')}>{labelMode === 'all' ? '이름표 줄이기' : '이름표 모두 보기'}</button>}
+          <label className="inline tap" title="낮음: 실시간 그림자·화면 효과를 끄고 해상도를 낮춰 태블릿에서 부드럽게(모델·빛은 같음)"><input type="checkbox" checked={lowSpec} onChange={(e) => setLowSpec(e.target.checked)} /> 품질 낮음(태블릿)</label>
         </div>
       </header>
 
@@ -712,7 +712,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
                   <span className="small">보기 전용이에요(과제 기록에 남지 않아요). 실제로는 올리기 전 주변을 확인하고, 올린 뒤 안전 고리를 걸어요.</span>
                 </p>
               )}
-              <button className="link" onClick={() => setSelectedId(null)}>닫기</button>
+              <button className="link tap" onClick={() => setSelectedId(null)}>닫기</button>
             </div>
           )}
 

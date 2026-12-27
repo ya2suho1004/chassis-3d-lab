@@ -9,6 +9,7 @@ h1 { font-size:22px; margin:0 0 8px; } h2 { font-size:18px; margin:0 0 10px; } h
 .error { color:var(--bad); font-weight:700; }
 label { display:block; margin:8px 0 4px; font-weight:600; }
 label.radio { font-weight:400; display:block; padding:6px 0; }
+.task label.radio { min-height:44px; display:flex; align-items:center; gap:6px; } /* 작업 목록의 판정 줄도 손가락 크기(D62) */
 input[type=text], input:not([type]) { width:100%; font:inherit; padding:10px; border:1px solid var(--line); border-radius:8px; }
 button { font:inherit; min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid var(--acc); background:#fff; color:var(--acc); cursor:pointer; }
 button.primary { background:var(--acc); color:#fff; font-weight:700; }
@@ -37,6 +38,8 @@ button:disabled { opacity:.45; cursor:default; }
 .gauge div { display:flex; justify-content:space-between; } .gauge b { font-size:20px; }
 .field { display:grid; grid-template-columns:90px 1fr auto minmax(36px, max-content); align-items:center; gap:8px; margin:6px 0; }
 .field label { margin:0; }
+.field input:not([type=radio]) { min-height:44px; }
+table.sheet input:not([type=radio]) { min-height:44px; } /* 답안지의 숫자 칸 */
 .mark { white-space:nowrap; } /* 표 칸 안 표시도 '저/장'처럼 쪼개지지 않게(마무리 §6.4) */
 .mark.ok { color:var(--ok); font-weight:700; } .mark.bad { color:var(--bad); font-weight:700; }
 .mark.dirty { color:var(--warn); font-weight:700; font-size:12px; white-space:nowrap; } /* 고쳤지만 입력하지 않은 칸(마무리 §3) */
@@ -52,6 +55,7 @@ textarea { width:100%; font:12px/1.4 ui-monospace,Menlo,monospace; border:1px so
 
 .teacher { margin-top:18px; padding-top:10px; border-top:1px dashed var(--line); }
 button.link { min-height:0; padding:0 4px; border:none; background:none; text-decoration:underline; }
+button.link.tap { min-height:44px; padding:0 8px; } /* 학생이 누르는 글자 단추(D62). 교사용은 .tap 없이 작게 둔다 */
 .ok { color:var(--ok); } .bad { color:var(--bad); }
 
 /* 3단계: 실습장 화면 */
@@ -61,11 +65,13 @@ button.link { min-height:0; padding:0 4px; border:none; background:none; text-de
 @media (max-width: 1000px) { .labgrid.withtask { grid-template-columns: 1fr; } }
 .canvaswrap { position:relative; height:min(62vh, 560px); min-height:320px; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#dfe6ec; isolation:isolate; } /* 3D 이름표(drei Html은 아주 큰 z-index를 단다)가 도감 창 위로 올라오지 않게 장면 틀 안에 가둔다(게임 화면 .g-canvas와 같은 까닭) */
 .canvaswrap canvas { display:block; }
+.canvaswrap > div:not(.quicknav):not(.hud) { isolation:isolate; } /* 3D 이름표가 이동 단추·안내 줄의 글자를 덮지 않게 장면 안에 가둔다(D62) */
 .hud { position:absolute; left:8px; right:8px; bottom:8px; display:flex; flex-wrap:wrap; gap:8px; pointer-events:none; }
 .hud span { background:rgba(255,255,255,.92); border:1px solid var(--line); border-radius:6px; padding:4px 8px; font-size:13px; }
 .hud .need { background:#fff4d6; border-color:var(--warn); font-weight:700; }
 .warnchip { display:inline-block; background:#fde8e6; color:var(--bad); border:1px solid var(--bad); border-radius:6px; padding:2px 8px; font-weight:700; margin-right:8px; }
 .inline { display:inline; font-weight:400; margin-left:8px; }
+label.inline.tap { display:inline-flex; align-items:center; gap:6px; min-height:44px; }
 .sidepanel .card { margin-bottom:10px; }
 .embedded.task { padding:0; }
 .embedded .columns { grid-template-columns:1fr; }
@@ -79,7 +85,7 @@ button.link { min-height:0; padding:0 4px; border:none; background:none; text-de
 button.far { border-color:#9e9e9e; color:#777; }
 .infocard p { margin:6px 0; }
 .quicknav { position:absolute; left:8px; top:8px; display:flex; flex-wrap:wrap; gap:6px; }
-.quicknav button { min-height:36px; padding:4px 10px; font-size:13px; background:rgba(255,255,255,.95); }
+.quicknav button { min-height:44px; padding:4px 10px; font-size:13px; background:rgba(255,255,255,.95); }
 
 .sendlog { margin:6px 0 0; padding-left:18px; }
 .sendlog li { margin:2px 0; }
@@ -146,7 +152,7 @@ button.far { border-color:#9e9e9e; color:#777; }
 .game .g-canvas > div { overflow:clip !important; } /* 넘치는 3D 이름표로 캔버스가 밀리지 않게. R3F 인라인 overflow:hidden을 이기려고 !important */
 .game .g-canvas canvas { display:block; }
 .game button { min-height:44px; }
-.game .g-x { position:absolute; top:6px; right:6px; min-height:36px; width:36px; padding:0; border-radius:50%; border:none; background:rgba(0,0,0,.08); color:#333; font-size:16px; }
+.game .g-x { position:absolute; top:6px; right:6px; width:44px; height:44px; padding:0; border-radius:50%; border:none; background:rgba(0,0,0,.08); color:#333; font-size:16px; }
 /* 왼쪽 위: 상태 + 메뉴 */
 .g-status { position:absolute; left:12px; top:12px; display:flex; gap:8px; align-items:flex-start; z-index:5; }
 .g-badge { display:flex; gap:10px; align-items:center; background:rgba(20,24,32,.72); color:#fff; border-radius:22px; padding:8px 14px; font-size:14px; backdrop-filter:blur(4px); }
@@ -156,13 +162,13 @@ button.far { border-color:#9e9e9e; color:#777; }
 .g-badgecol { display:flex; flex-direction:column; align-items:flex-start; gap:6px; }
 .g-save { white-space:nowrap; }
 .g-save.busy { opacity:.75; }
-button.g-save.bad { font:inherit; font-weight:700; color:#fff; background:#b3261e; border:0; border-radius:14px; padding:6px 14px; min-height:40px; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+button.g-save.bad { font:inherit; font-weight:700; color:#fff; background:#b3261e; border:0; border-radius:14px; padding:6px 14px; min-height:44px; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,.25); }
 .start .norecord { display:flex; flex-direction:column; gap:6px; }
 .start .norecord button { align-self:flex-start; }
-.g-icon { width:44px; padding:0; border-radius:50%; border:none; background:rgba(20,24,32,.72); color:#fff; font-size:20px; }
+.g-icon { width:44px; flex:none; padding:0; border-radius:50%; border:none; background:rgba(20,24,32,.72); color:#fff; font-size:20px; }
 .g-menu { position:absolute; top:52px; left:0; width:260px; background:rgba(255,255,255,.97); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:6px; box-shadow:0 6px 20px rgba(0,0,0,.18); }
 .g-menu button { text-align:left; }
-.g-check { display:flex; gap:8px; align-items:center; font-weight:400; margin:4px 2px; }
+.g-check { display:flex; gap:8px; align-items:center; font-weight:400; margin:4px 2px; min-height:44px; }
 /* 오른쪽 위: 퀘스트 */
 .g-quest { position:absolute; right:12px; top:12px; width:min(340px, 46vw); background:rgba(20,24,32,.72); color:#fff; border-radius:14px; padding:10px 14px; z-index:4; backdrop-filter:blur(4px); }
 .g-quest-title { font-weight:800; font-size:15px; color:#ffd54f; margin-bottom:4px; }
@@ -170,10 +176,10 @@ button.g-save.bad { font:inherit; font-weight:700; color:#fff; background:#b3261
 .g-quest .g-next { font-weight:700; color:#fff; }
 .g-quest .g-progress { color:#c8d3e0; font-size:12px; }
 .g-quest-btns { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
-.g-quest-btns button { min-height:36px; padding:4px 10px; font-size:13px; background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:18px; }
+.g-quest-btns button { min-height:44px; padding:4px 10px; font-size:13px; background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:18px; }
 /* 알림·장비 카드 */
-.g-toast { position:absolute; left:50%; top:12px; transform:translateX(-50%); width:min(520px, 60vw); z-index:6; padding-right:44px; box-shadow:0 6px 20px rgba(0,0,0,.18); background-color:#fff; }
-.g-info { position:absolute; left:50%; bottom:96px; transform:translateX(-50%); width:min(520px, 70vw); background:rgba(255,255,255,.96); border-radius:12px; padding:10px 46px 10px 14px; z-index:4; box-shadow:0 6px 20px rgba(0,0,0,.15); }
+.g-toast { position:absolute; left:50%; top:12px; transform:translateX(-50%); width:min(520px, 60vw); z-index:6; min-height:56px; padding-right:54px; box-shadow:0 6px 20px rgba(0,0,0,.18); background-color:#fff; }
+.g-info { position:absolute; left:50%; bottom:96px; transform:translateX(-50%); width:min(520px, 70vw); background:rgba(255,255,255,.96); border-radius:12px; padding:10px 54px 10px 14px; z-index:4; box-shadow:0 6px 20px rgba(0,0,0,.15); }
 .g-info p { margin:6px 0; font-size:14px; }
 .g-hud { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); background:rgba(20,24,32,.6); color:#fff; border-radius:16px; padding:6px 12px; font-size:13px; pointer-events:none; max-width:46vw; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* 왼쪽 아래: 조이스틱 + 질문 */
@@ -211,7 +217,7 @@ button.g-save.bad { font:inherit; font-weight:700; color:#fff; background:#b3261
   /* 좁은 세로 화면(폰): 퀘스트를 상태 줄 아래로 내려 겹치지 않게, 작게 */
   .g-quest { top:100px; left:12px; right:12px; width:auto; padding:8px 12px; } /* 상태 배지가 과제 중 3줄(안전 위반)이 돼도 안 겹치게 */
   .g-quest p { font-size:13px; }
-  .g-quest-btns button { min-height:32px; font-size:12px; padding:2px 9px; }
+  .g-quest-btns button { font-size:12px; padding:2px 9px; }
   .g-view { padding:8px 10px; font-size:14px; }
   .g-badge { padding:8px 10px; font-size:13px; gap:6px; }
   .joystick { width:120px; height:120px; left:16px; bottom:16px; }
@@ -233,7 +239,7 @@ button.g-save.bad { font:inherit; font-weight:700; color:#fff; background:#b3261
   /* 상태 줄(별명·메뉴 버튼) 아래로 내려 ☰ 버튼을 가리지 않게(폰 가로 761~830px 폭에서 겹쳤음) */
   .g-quest { top:78px; padding:6px 10px; }
   .g-quest p { font-size:12px; margin:2px 0; }
-  .g-quest-btns button { min-height:30px; font-size:12px; padding:2px 8px; }
+  .g-quest-btns button { font-size:12px; padding:2px 8px; }
   .g-act { min-height:52px !important; min-width:120px; font-size:16px; }
 }
 /* 폰 가로 중 폭 761px 이상: 퀘스트를 왼쪽으로 넓혀 이동 버튼을 한 줄로 → 창 높이를 줄여 오른쪽 아래 수행 버튼과 겹치지 않게(780×360 등) */
@@ -261,11 +267,11 @@ button.g-save.bad { font:inherit; font-weight:700; color:#fff; background:#b3261
 .g-loadnote { position:absolute; left:50%; bottom:86px; transform:translateX(-50%); z-index:7; max-width:min(92%,520px); text-align:center; background:rgba(20,24,32,.85); color:#fff; border-radius:14px; padding:6px 12px; font-size:12px; pointer-events:none; }
 /* 디스크 런아웃 연습 패널(아래 가운데) */
 .g-practice { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); width:min(560px, 94vw); background:rgba(255,255,255,.97); border-radius:14px; padding:10px 14px; z-index:6; box-shadow:0 6px 20px rgba(0,0,0,.2); }
-.g-practice-head { display:flex; gap:10px; align-items:baseline; padding-right:40px; }
+.g-practice-head { display:flex; gap:10px; align-items:baseline; padding-right:44px; min-height:40px; }
 .g-practice p { margin:6px 0; }
 .g-practice-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0; }
 .g-practice-row button { min-height:44px; }
-.g-practice-row input { width:80px; min-height:40px; font-size:16px; text-align:right; }
+.g-practice-row input { width:80px; min-height:44px; font-size:16px; text-align:right; }
 .g-practice .ok { color:#1b5e20; font-weight:700; }
 .g-practice .bad { color:#b71c1c; font-weight:700; }
 .g-practice-row button { -webkit-user-select:none; user-select:none; touch-action:none; }
@@ -274,10 +280,12 @@ button.g-save.bad { font:inherit; font-weight:700; color:#fff; background:#b3261
 .g-verdict { display:inline-flex; gap:4px; }
 /* 낮은 가로 화면(폰 가로)의 연습 판: 설명 줄을 숨기고 오른쪽에 붙인다(왼쪽 빈 곳에 눈금판이 크게 보이게). 기본 연습 판 규칙보다 뒤에 둔다 */
 @media (max-height: 500px) {
-  .g-practice { left:auto; right:8px; transform:none; width:min(340px, 46vw); bottom:6px; padding:6px 10px; }
+  .g-practice { left:auto; right:8px; transform:none; width:min(400px, 54vw); bottom:6px; padding:4px 10px; max-height:calc(100% - 12px); overflow:auto; overscroll-behavior:contain; } /* 단추를 44px로 키우고도 닫기가 화면 밖으로 나가지 않게 넓히고, 그래도 넘치면 창 안에서 민다(D62) */
+  .g-practice p { margin:2px 0; }
+  .g-practice .g-spec { font-size:12px; margin:0 0 2px; }
   .g-practice > p.small { display:none; }
-  .g-practice-row { margin:4px 0; gap:6px; }
-  .g-practice-row button { min-height:36px; padding:4px 10px; }
+  .g-practice-row { margin:3px 0; gap:4px 6px; }
+  .g-practice-row button { padding:4px 10px; }
 }
 /* 회전반경 측정판 가까이 보기: 좌·우 바퀴 전환 */
 .g-ttbar { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); display:flex; gap:8px; z-index:6; }
@@ -296,10 +304,10 @@ button.g-save.bad { font:inherit; font-weight:700; color:#fff; background:#b3261
 .av-chip { padding:8px 14px; border-radius:20px; border:1px solid #9aa7b1; background:#fff; }
 .av-chip[aria-pressed="true"] { background:#1f4fa3; color:#fff; border-color:#1f4fa3; }
 .av-swatches { display:flex; flex-wrap:wrap; gap:10px; }
-.av-swatch { width:40px; height:40px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 1px #9aa7b1; padding:0; }
+.av-swatch { width:44px; height:44px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 1px #9aa7b1; padding:0; }
 .av-swatch[aria-pressed="true"] { box-shadow:0 0 0 3px #1f4fa3; }
 .av-nickrow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-.av-nickrow select { font-size:16px; padding:6px 8px; }
+.av-nickrow select { font-size:16px; padding:6px 8px; min-height:44px; }
 .av-nickrow button { font-size:16px; padding:6px 12px; }
 .av-overlay { position:fixed; inset:0; z-index:60; overflow:auto; background:#f4f6f8; }
 .g-badge b.g-nick { color:#ffe08a; }
@@ -462,7 +470,7 @@ main.wa.screen::before { content:""; position:fixed; inset:0; z-index:-1; backgr
 .game.wa .g-quest-btns button { background:var(--wa-paper); color:var(--wa-ink); border:2px solid var(--wa-line); }
 /* 흰 글자 대비 4.5:1 이상(독립 검토 4번 — 폰에서 16px라 큰 글자 기준 적용 안 됨): #a9520f 5.38, #8f4a10 6.66, #7d6d5c 4.98, #6a5c4d 6.46 */
 .game.wa .g-act { background:linear-gradient(180deg,#a9520f,#8f4a10); border-color:#fff; }
-.game.wa .g-act.far { background:linear-gradient(180deg,#7d6d5c,#6a5c4d); }
+.game.wa .g-act.far { background:linear-gradient(180deg,#7d6d5c,#6a5c4d); color:#fff; } /* button.far의 회색 글자를 이긴다 */
 .game.wa .g-bubble { background:var(--wa-cream); border:2px solid var(--wa-line); box-shadow:0 4px 0 var(--wa-line); color:var(--wa-ink); }
 .game.wa .g-bubble::after { border-top-color:var(--wa-cream); }
 .game.wa .g-name { background:var(--wa-brown); }
@@ -547,8 +555,8 @@ main.wa.screen::before { content:""; position:fixed; inset:0; z-index:-1; backgr
 .record-check-list li { margin:6px 0; overflow-wrap:anywhere; }
 
 /* 작업 목록·기본 화면의 안내(2026-11-10): 칸에 값을 넣으려고 내려도 위에 붙어 보이게 */
-.panel-feedback { position:sticky; top:0; z-index:3; margin:0 0 10px; padding-right:44px; box-shadow:0 4px 12px rgba(0,0,0,.12); }
-.fb-x { position:absolute; top:6px; right:6px; min-height:36px; width:36px; padding:0; border-radius:50%; border:none; background:rgba(0,0,0,.08); color:#333; font-size:16px; }
+.panel-feedback { position:sticky; top:0; z-index:3; margin:0 0 10px; min-height:56px; padding-right:54px; box-shadow:0 4px 12px rgba(0,0,0,.12); }
+.fb-x { position:absolute; top:6px; right:6px; width:44px; height:44px; padding:0; border-radius:50%; border:none; background:rgba(0,0,0,.08); color:#333; font-size:16px; }
 .feedback .fb-go { margin-top:6px; }
 
 /* 회전반경 측정판 눈금 그림(설계 2026-11-10 §5): 띠가 칸 폭을 꽉 채운다(1° 눈금 사이 = 폭의 약 1.2%) */
