@@ -202,8 +202,8 @@ export function ToeGauge({ w, d, h, m }: { w: number; d: number; h: number; m: M
         <group key={s} position={[s * (half - 0.04), 0, 0]}>
           {/* 바늘 기둥(빨강) + 끝 바늘 + 눈금판 */}
           <mesh material={m.redPaint} position={[0, (barY + h) / 2, 0]} castShadow><boxGeometry args={[0.03, h - barY, 0.03]} /></mesh>
-          <mesh material={m.chromeLeg} position={[-s * 0.05, h - 0.03, 0]} rotation-z={Math.PI / 2}><coneGeometry args={[0.008, 0.08, 8]} /></mesh>
-          <mesh material={m.wallWhite} position={[0, barY + 0.09, -0.022]}><boxGeometry args={[0.07, 0.1, 0.004]} /></mesh>
+          <mesh material={m.chromeLeg} position={[-s * 0.05, h - 0.03, 0]} rotation-z={(s * Math.PI) / 2}><coneGeometry args={[0.008, 0.08, 8]} /></mesh>
+          <mesh material={m.wallWhite} position={[0, barY + 0.09, -0.017]}><boxGeometry args={[0.07, 0.1, 0.004]} /></mesh>
           {/* 받침 다리와 바퀴 */}
           <mesh material={m.greyMetal} position={[0, barY / 2, 0]}><boxGeometry args={[0.025, barY, 0.025]} /></mesh>
           <mesh material={m.rubber} position={[0, 0.035, d / 2 - 0.06]} rotation-z={Math.PI / 2} castShadow><cylinderGeometry args={[0.035, 0.035, 0.022, 14]} /></mesh>
@@ -274,7 +274,7 @@ export function Desk({ w, d, h, m }: { w: number; d: number; h: number; m: Mats 
         </group>
       ))}
       <mesh position={[0.02, h + 0.002, 0.02]}><boxGeometry args={[w * 0.4, 0.002, d * 0.5]} /><meshStandardMaterial color="#fafafa" /></mesh>
-      <group position={[0, 0, d / 2 + 0.35]}>
+      <group>
         <mesh material={m.stoolGreen} position={[0, 0.42, 0]} castShadow><boxGeometry args={[0.32, 0.04, 0.32]} /></mesh>
         {([[-1, -1], [-1, 1], [1, -1], [1, 1]] as const).map(([a, b]) => <mesh key={`${a}${b}`} material={m.stoolGreen} position={[a * 0.13, 0.2, b * 0.13]}><boxGeometry args={[0.04, 0.4, 0.04]} /></mesh>)}
       </group>

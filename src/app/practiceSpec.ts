@@ -1,5 +1,6 @@
-// 연습 규정값(기기별) — 디스크 런아웃·차동기어 백래시 연습의 판정 기준. 교사 화면에서 바꿀 수 있다.
+// 연습 규정값(기기별) — 디스크 런아웃·차동기어 백래시·입력축 엔드플레이·톤휠 간극 연습의 판정 기준. 교사 화면에서 바꿀 수 있다.
 // 기본값은 교사 확인지 0F(MOON, 2026-10-31)의 답: 둘 다 0.10 mm 이하가 양호(근거: 실습장 차종이 고정되어 실습장에서 쓰는 규정값).
+// 엔드플레이 0.15~0.25 mm와 톤휠 간극(앞) 0.30~0.90 mm는 실습장 규정값 종이(사진 17·41)의 값이다(결정 D66).
 // 이 기기 localStorage에만 두며 전송하지 않는다. 연습은 기록이 없으므로 이 값도 기록에 남지 않는다.
 
 export interface PracticeSpec {
@@ -7,11 +8,19 @@ export interface PracticeSpec {
   runoutMaxMm: number
   /** 차동기어 백래시 정비 한계(mm 이하 양호) */
   backlashMaxMm: number
+  /** 수동변속기 입력축 엔드플레이 규정 범위(mm, 양 끝 포함 양호) */
+  endPlayMinMm: number
+  endPlayMaxMm: number
+  /** 톤휠 간극(앞) 규정 범위(mm, 양 끝 포함 양호) */
+  toneGapMinMm: number
+  toneGapMaxMm: number
 }
 
-export const DEFAULT_PRACTICE_SPEC: PracticeSpec = { runoutMaxMm: 0.1, backlashMaxMm: 0.1 }
+export const DEFAULT_PRACTICE_SPEC: PracticeSpec = { runoutMaxMm: 0.1, backlashMaxMm: 0.1, endPlayMinMm: 0.15, endPlayMaxMm: 0.25, toneGapMinMm: 0.3, toneGapMaxMm: 0.9 }
 export const PRACTICE_SPEC_KEY = 'chassis.practiceSpec.v1'
 export const PRACTICE_SPEC_SOURCE = '실습장 기준(교사 확인)'
+/** 엔드플레이·톤휠 간극 규정값의 출처(사진 17·41의 종이) */
+export const PRACTICE_PAPER_SOURCE = '실습장 규정값 종이'
 
 /** 쓸 수 있는 한계값인지(0 초과 ~ 게이지 범위 10 mm 이하) */
 const okMm = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 10
@@ -21,7 +30,11 @@ export function parsePracticeSpec(raw: string | null): PracticeSpec {
   if (!raw) return DEFAULT_PRACTICE_SPEC
   try {
     const o = JSON.parse(raw) as Record<string, unknown>
-    if (okMm(o.runoutMaxMm) && okMm(o.backlashMaxMm)) return { runoutMaxMm: o.runoutMaxMm, backlashMaxMm: o.backlashMaxMm }
+    // 엔드플레이·톤휠은 뒤에 더한 값이라 예전에 저장한 것에는 없다 — 그때는 그 둘만 기본값
+    const range = (min: unknown, max: unknown): [number, number] | null => (okMm(min) && okMm(max) && min < max ? [min, max] : null)
+    const ep = o.endPlayMinMm === undefined ? [DEFAULT_PRACTICE_SPEC.endPlayMinMm, DEFAULT_PRACTICE_SPEC.endPlayMaxMm] : range(o.endPlayMinMm, o.endPlayMaxMm)
+    const tg = o.toneGapMinMm === undefined ? [DEFAULT_PRACTICE_SPEC.toneGapMinMm, DEFAULT_PRACTICE_SPEC.toneGapMaxMm] : range(o.toneGapMinMm, o.toneGapMaxMm)
+    if (okMm(o.runoutMaxMm) && okMm(o.backlashMaxMm) && ep && tg) return { runoutMaxMm: o.runoutMaxMm, backlashMaxMm: o.backlashMaxMm, endPlayMinMm: ep[0]!, endPlayMaxMm: ep[1]!, toneGapMinMm: tg[0]!, toneGapMaxMm: tg[1]! }
   } catch { /* 기본값 */ }
   return DEFAULT_PRACTICE_SPEC
 }
@@ -46,6 +59,11 @@ export function verdictFor(measuredMm: number, maxMm: number): Verdict {
   return measuredMm <= maxMm + 1e-9 ? 'good' : 'bad'
 }
 
+/** 규정 범위(양 끝 포함)와 비교한 판정 */
+export function verdictInRange(measuredMm: number, minMm: number, maxMm: number): Verdict {
+  return measuredMm >= minMm - 1e-9 && measuredMm <= maxMm + 1e-9 ? 'good' : 'bad'
+}
+
 export const fmtMm = (v: number) => v.toFixed(2)
 
 /**
@@ -58,3 +76,8 @@ export function practiceOkText(item: string, answerMm: number, trueMm: number, m
     (same ? '' : ` (이 연습의 ${item} 값은 ${fmtMm(trueMm)} mm — 눈금 한 칸 안이라 맞음)`)
 }
 
+/** 규정 범위와 비교하는 연습(엔드플레이·톤휠 간극)의 맞음 문구. 불량이면 작은지 큰지도 말한다 */
+export function practiceRangeOkText(answerMm: number, minMm: number, maxMm: number, verdict: Verdict): string {
+  const why = verdict === 'good' ? '안에 있어 양호예요' : answerMm < minMm ? '보다 작아 불량이에요' : '보다 커서 불량이에요'
+  return `맞아요. 측정값 ${fmtMm(answerMm)} mm는 규정값 ${fmtMm(minMm)}~${fmtMm(maxMm)} mm ${why}.`.replace(' mm 보다', ' mm보다')
+}

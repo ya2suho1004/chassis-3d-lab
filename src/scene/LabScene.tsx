@@ -8,7 +8,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { distanceToFootprint, footprintOf, labelState, type LabelMode, type Pt, type SceneEquipment, type SceneLayout } from './layoutModel'
 import { advanceAlongPath, buildNavGrid, findPath, smoothPath } from './pathfind'
 import { STICK_DEADZONE, approachSpeed, nextWalking, pathArrived, pathRemaining, pathSpeed, stickTargetSpeed, walkPlayback } from './locomotion'
-import { OUTSIDE_DISTANCE, type BrakeRigState } from './brakeRig'
+import { BRAKE_RIG, OUTSIDE_DISTANCE, brakeBody, carStance, rollerDrive, wheelRoll, type BrakeRigState } from './brakeRig'
 import { AbsPanel, BrakeTesterBase, CarBody, CheckerSurround, Desk, FootprintFrame, Machine, Person, Roller, StaticCar, Stand, ToeGauge, WallSign, Wheel, Workbench, useMaterials, type Mats } from './models/models'
 import { TestCarModel, fitsTestCar } from './models/TestCarModel'
 import { BrakeTesterModel, fitsBrakeTester } from './models/BrakeTesterModel'
@@ -22,6 +22,8 @@ import { frontWheelWorld, STRAIGHT, type TurningRig } from './turningRig'
 import { TireChangerModel, WheelBalancerModel, fitsTireChanger, fitsWheelBalancer } from './models/ShopMachinesModel'
 import { DiscCamera, DiscRunoutRig, gaugeFaceInRig, type DiscCase, type DiscControl } from './DiscRunout'
 import { BacklashRig, backlashFaceInRig } from './BacklashRig'
+import { END_PLAY_BENCH_ID, END_PLAY_RIG_AT, EndPlayRig, endPlayView, type EndPlayPractice } from './EndPlayRig'
+import { TONE_BENCH_ID, TONE_RIG_AT, ToneWheelRig, toneView, type TonePractice } from './ToneWheelRig'
 import type { BacklashCase, BacklashState } from './backlash'
 import { ShockStandModel, TransmissionSimulatorModel, fitsShockStand, fitsTransmissionSimulator } from './models/TrainersModel'
 import { STEP_STRIDE, stepsCrossed } from './sound'
@@ -34,7 +36,7 @@ import { AIM_RANGE, EYE_HEIGHT, FIRST_FOV, FIRST_LABEL_RADIUS, ORBIT_PRESET, aim
 import { CHARACTER_LAYER, CharacterModel, DEFAULT_LOOK, INSTRUCTOR_EYE, INSTRUCTOR_HEIGHT, SAFETY_SHOES, INSTRUCTOR_OUTFIT, STUDENT_OUTFIT, WALK_CYCLE_DISTANCE, headingFor, type CharacterAction, type CharacterLook } from './models/CharacterModel'
 import { bodyScale } from '../app/avatar'
 import { studentNameTagY, studentShown } from './nameTag'
-import { AVANTE_SPEC, AvanteModel, SCISSOR, ScissorLiftModel, fitsScissorLift, scissorPose, type ScissorParts } from './models/ScissorLiftModel'
+import { AVANTE_SPEC, AvanteModel, SCISSOR, ScissorLiftModel, fitsScissorLift, poseScissor, type ScissorParts } from './models/ScissorLiftModel'
 import { CEILING_H, hallBounds } from './Surroundings'
 import { FOG, PALETTE, labBounds, lookFor } from './look/lookConfig'
 import { WorkshopEnv, probePoint } from './look/WorkshopEnv'
@@ -105,6 +107,9 @@ export interface LabSceneProps {
   /** 디스크 런아웃 연습 */
   discPractice?: DiscPractice | null
   backlashPractice?: BacklashPractice | null
+  /** 수동변속기 입력축 엔드플레이·톤휠 간극 연습(결정 D66) */
+  endPlayPractice?: EndPlayPractice | null
+  tonePractice?: TonePractice | null
   /** 최소회전반경 과제: 앞바퀴 조향각(연출) */
   turning?: TurningRig
   /** 측정판 가까이 보기(좌·우 앞바퀴) */
@@ -182,7 +187,7 @@ function Instructor({ facing, talking = false, nod = false }: { facing: number; 
 }
 
 /** 장비 종류·ID로 모델을 고른다. 모르는 종류는 예전처럼 상자로 그린다. */
-function EquipmentModel({ e, m, facing, lowSpec, raised, readout, disc, backlash, steer }: { e: SceneEquipment; m: Mats; facing: number | null; lowSpec: boolean; raised: boolean; readout: PanelReadout | null; disc: DiscPractice | null; backlash: BacklashPractice | null; steer: TurningRig | null }) {
+function EquipmentModel({ e, m, facing, lowSpec, raised, readout, disc, backlash, endPlay, tone, steer }: { e: SceneEquipment; m: Mats; facing: number | null; lowSpec: boolean; raised: boolean; readout: PanelReadout | null; disc: DiscPractice | null; backlash: BacklashPractice | null; endPlay: EndPlayPractice | null; tone: TonePractice | null; steer: TurningRig | null }) {
   const id = e.id
   switch (e.kind) {
     case 'panel': {
@@ -231,6 +236,16 @@ function EquipmentModel({ e, m, facing, lowSpec, raised, readout, disc, backlash
           </group>
         )
       }
+      if ((id === END_PLAY_BENCH_ID && endPlay) || (id === TONE_BENCH_ID && tone)) {
+        // 엔드플레이·톤휠 간극 연습 장면(작업대 위 짐은 치운다)
+        const table = <Workbench w={e.w} d={e.d} h={e.h} m={m} load={null} />
+        return (
+          <group>
+            <ModelSlot fallback={null} failed={table}><ShopWorkbench w={e.w} d={e.d} h={e.h} load={null} fallback={table} /></ModelSlot>
+            {id === END_PLAY_BENCH_ID ? endPlay && <EndPlayRig position={[END_PLAY_RIG_AT.x, e.h, END_PLAY_RIG_AT.z]} {...endPlay} /> : tone && <ToneWheelRig position={[TONE_RIG_AT.x, e.h, TONE_RIG_AT.z]} {...tone} />}
+          </group>
+        )
+      }
       {
         const load = id.includes('at-mt') || id.includes('endplay') ? 'transmission' as const : id.includes('parts') || id.includes('toe') ? 'parts' as const : null
         const code = <Workbench w={e.w} d={e.d} h={e.h} m={m} load={load} />
@@ -264,13 +279,13 @@ function Marker({ y }: { y: number }) {
   return <Html position={[0, y, 0]} center style={{ pointerEvents: 'none' }}><div className="label3d marker" aria-hidden>◆</div></Html>
 }
 
-function Equipment({ e, m, facing, selected, highlight, label, onTap, lowSpec, raised, glow, readout, disc, backlash, steer = null }: { e: SceneEquipment; m: Mats; facing: number | null; selected: boolean; highlight: boolean; label: LabelKind; onTap: () => void; lowSpec: boolean; raised: boolean; glow: boolean; readout: PanelReadout | null; disc: DiscPractice | null; backlash: BacklashPractice | null; steer?: TurningRig | null }) {
+function Equipment({ e, m, facing, selected, highlight, label, onTap, lowSpec, raised, glow, readout, disc, backlash, endPlay = null, tone = null, steer = null }: { e: SceneEquipment; m: Mats; facing: number | null; selected: boolean; highlight: boolean; label: LabelKind; onTap: () => void; lowSpec: boolean; raised: boolean; glow: boolean; readout: PanelReadout | null; disc: DiscPractice | null; backlash: BacklashPractice | null; endPlay?: EndPlayPractice | null; tone?: TonePractice | null; steer?: TurningRig | null }) {
   const f = footprintOf(e)
   const w = f.xMax - f.xMin
   const d = f.zMax - f.zMin
   return (
     <group position={[e.x, 0, e.z]} onClick={(ev: ThreeEvent<MouseEvent>) => { if (ev.delta < TAP_MAX_PX) { ev.stopPropagation(); onTap() } }}>
-      <EquipmentModel e={e} m={m} facing={facing} lowSpec={lowSpec} raised={raised} readout={readout} disc={disc} backlash={backlash} steer={steer} />
+      <EquipmentModel e={e} m={m} facing={facing} lowSpec={lowSpec} raised={raised} readout={readout} disc={disc} backlash={backlash} endPlay={endPlay} tone={tone} steer={steer} />
       {glow && <GlowFrame w={w} d={d} />}
       {selected && <FootprintFrame w={w} d={d} color="#ff9800" />}
       {label === 'label' && (
@@ -293,13 +308,13 @@ function approach(cur: number, target: number, rate: number, dt: number): number
   return Math.abs(target - next) < 1e-3 ? target : next
 }
 
-const ROLLER_R = 0.1
-const WHEEL_R = 0.3
-const LIFT_RISE = 0.15
+const ROLLER_R = BRAKE_RIG.rollerR
+const WHEEL_R = BRAKE_RIG.wheelR
+const LIFT_RISE = BRAKE_RIG.liftRise
 const ROLLER_SPIN = 14 // rad/s
 /** 덮개판은 바닥 높이(사진 28) — 장면에서는 얇은 판으로 그리고 롤러는 판 아래 홈에 둔다 */
 export const TESTER_PLATE_H = 0.05
-const ROLLER_DZ = 0.28 // 바퀴 하나를 받치는 앞뒤 롤러 간격의 절반(가정)
+const ROLLER_DZ = BRAKE_RIG.rollerDz // 바퀴 하나를 받치는 앞뒤 롤러 간격의 절반(가정)
 const ROLLER_Y = WHEEL_R - Math.sqrt((WHEEL_R + ROLLER_R) ** 2 - ROLLER_DZ ** 2) // 바퀴가 두 롤러에 걸리는 높이
 
 /** 리프트 위에 올려 둔 차량(사진 8: 가운데 리프트 위 1세대 아반떼). 위치·방향은 가정 */
@@ -326,13 +341,7 @@ function LiftRig({ e, m, lowSpec, raised, car }: { e: SceneEquipment; m: Mats; l
   useFrame((_, dt) => {
     const t = approach(top.current, raised ? up : rest, LIFT_SPEED, dt)
     top.current = t
-    const p = parts.current
-    if (useModel && p) {
-      const { phi, armTopY } = scissorPose(t)
-      for (const r of p.runways) r.position.y = t
-      for (const a of p.armBase) a.rotation.x = phi
-      for (const a of p.armTop) { a.position.y = armTopY; a.rotation.x = -phi }
-    }
+    if (useModel && parts.current) poseScissor(parts.current, t)
     for (const r of runwayRefs.current) if (r) r.position.y = t
     legRefs.current.forEach((l, i) => {
       if (!l) return
@@ -394,13 +403,15 @@ function BrakeRig({ tester, vehicle, rig, m, selected, testerSelected, vehicleLa
   const frontWheelRefs = useRef<Array<THREE.Object3D | null>>([])
   // 품질 높음 + 치수가 맞으면 블렌더 모델(바퀴 노드를 같은 방식으로 돌린다), 아니면 코드 차량
   const useModel = fitsTestCar(vehicle)
-  const onModelWheels = useCallback((front: THREE.Object3D[], rear: THREE.Object3D[]) => { frontWheelRefs.current = front; rearWheelRefs.current = rear }, [])
+  const onModelWheels = useCallback((front: THREE.Object3D[], rear: THREE.Object3D[], body: THREE.Object3D | null) => { frontWheelRefs.current = front; rearWheelRefs.current = rear; bodyRef.current = body }, [])
   // 시험기도 같은 규칙: 블렌더 모델의 롤러·리프트 판 노드를 코드 시험기와 같은 방식으로 움직인다
   const wheelX = vehicle.w / 2 - 0.1
   const useTesterModel = fitsBrakeTester(tester, wheelX)
   const onTesterParts = useCallback((rollers: THREE.Object3D[], lifts: THREE.Object3D[]) => { rollerRefs.current = rollers; liftRefs.current = lifts }, [])
   const s = useRef({ dist: target.dist, lift: target.lift, spin: 0, brake: 0, t: 0 })
-  const bodyRef = useRef<THREE.Group>(null)
+  /** 차 전체 자세(뒷바퀴가 리프트 판·롤러를 타고 오르내림)와, 제동 때 눌리는 차체(바퀴는 빼고) */
+  const stanceRef = useRef<THREE.Group>(null)
+  const bodyRef = useRef<THREE.Object3D | null>(null)
 
   useFrame((_, dt) => {
     const st = s.current
@@ -411,20 +422,21 @@ function BrakeRig({ tester, vehicle, rig, m, selected, testerSelected, vehicleLa
     st.brake = approach(st.brake, rig.braking ? 1 : 0, 4, dt)
     st.t += dt
     st.spin = approach(st.spin, rig.rollersSpinning ? ROLLER_SPIN * (1 - 0.55 * st.brake) : 0, 2.5, dt)
-    // 차량 위치·높이: 진입·이탈 중이면 바퀴가 이동 거리만큼 구른다
-    const lift = rig.vehicle === 'outside' ? 0 : st.lift
-    if (carRef.current) carRef.current.position.set(vehicle.x + away.x * st.dist, lift, vehicle.z + away.z * st.dist)
+    // 차량 위치·자세: 앞바퀴는 바닥에, 뒷바퀴는 바닥·롤러·리프트 판 위에. 진입·이탈 중이면 바퀴가 이동 거리만큼 구른다
+    if (carRef.current) carRef.current.position.set(vehicle.x + away.x * st.dist, 0, vehicle.z + away.z * st.dist)
+    if (stanceRef.current) { const p = carStance(st.dist, st.lift); stanceRef.current.position.set(0, p.y, p.z); stanceRef.current.rotation.x = p.pitch }
     for (const m of liftRefs.current) if (m) m.position.y = st.lift - 0.02
-    const rollerTurn = st.spin * Math.min(dt, 0.1)
-    for (const m of rollerRefs.current) if (m) m.rotation.x += rollerTurn
-    const roll = (st.dist - prevDist) / WHEEL_R
+    const drive = rollerDrive(st.spin * Math.min(dt, 0.1), theta)
+    for (const m of rollerRefs.current) if (m) m.rotation.x += drive.roller
+    const roll = wheelRoll(st.dist - prevDist)
     // 롤러가 돌면 뒷바퀴도 롤러에 맞물려 반대로 돈다(들린 상태에서는 닿지 않음)
-    const rearDrive = st.lift < 0.02 && rig.vehicle !== 'outside' ? -rollerTurn * (ROLLER_R / WHEEL_R) * (1 - st.brake) : 0
-    // 제동하면 차체가 살짝 눌리고 잠깐 떨린다(모션 줄이기면 떨림 없음)
+    const rearDrive = st.lift < 0.02 && rig.vehicle !== 'outside' ? drive.wheel * (1 - st.brake) : 0
+    // 제동하면 차체만 살짝 눌리고 잠깐 떨린다(바퀴는 롤러에 얹힌 채, 모션 줄이기면 떨림 없음)
     if (bodyRef.current) {
       const shake = prefersReducedMotion ? 0 : 0.003 * st.brake * (1 - st.brake) * 4 * Math.sin(st.t * 38)
-      bodyRef.current.position.y = -0.012 * st.brake + shake
-      bodyRef.current.rotation.x = 0.006 * st.brake
+      const b = brakeBody(st.brake)
+      bodyRef.current.position.y = b.y + shake
+      bodyRef.current.rotation.x = b.pitch
     }
     for (const m of rearWheelRefs.current) if (m) m.rotation.x += roll + rearDrive
     for (const m of frontWheelRefs.current) if (m) m.rotation.x += roll
@@ -436,7 +448,7 @@ function BrakeRig({ tester, vehicle, rig, m, selected, testerSelected, vehicleLa
   const tapVehicle = (ev: ThreeEvent<MouseEvent>) => { if (ev.delta < TAP_MAX_PX) { ev.stopPropagation(); onTapVehicle() } }
   const codeCar = (
     <>
-      <group onClick={tapVehicle}>
+      <group ref={(g) => { if (g) bodyRef.current = g }} onClick={tapVehicle}>
         <CarBody w={vehicle.w} d={vehicle.d} h={vehicle.h} m={m} highlight={selected} />
       </group>
       {[-wheelX, wheelX].map((x, i) => {
@@ -483,9 +495,9 @@ function BrakeRig({ tester, vehicle, rig, m, selected, testerSelected, vehicleLa
           </Html>
         )}
       </group>
-      <group ref={carRef} position={[vehicle.x + away.x * target.dist, rig.vehicle === 'outside' ? 0 : target.lift, vehicle.z + away.z * target.dist]}>
+      <group ref={carRef} position={[vehicle.x + away.x * target.dist, 0, vehicle.z + away.z * target.dist]}>
         <group rotation-y={theta}>
-          <group ref={bodyRef}>
+          <group ref={stanceRef}>
           {useModel ? (
             <ModelSlot fallback={codeCar}>
               <group onClick={tapVehicle}><TestCarModel highlight={selected} onWheels={onModelWheels} brakeLights={rig.braking} /></group>
@@ -844,7 +856,7 @@ function Walker({ layout, start, onMove, requestRef, lowSpec, joystickRef, froze
   return <group visible={shown}><Avatar pos={pos} heading={heading} moving={walking} speed={speed} oneShot={oneShot} ppe={ppe} look={look} name={shown ? name : undefined} /></group>
 }
 
-export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, antialias = false, raisedLiftIds = [], joystickRef, npcTalking = false, npcNod = false, onSelectEquipment, onNpcTap, onMove, moveRequestRef, rig, labelMode, viewMode = 'overview', playerPos, onAim, glowIds = [], onStep, tapPulse = null, goalArrow, arrowTrack, panelReadout = null, panelCloseUp = false, onFps, avatarCue = null, ppe = false, studentLook = DEFAULT_LOOK, discPractice = null, backlashPractice = null, turning = STRAIGHT, turntableCloseUp = null, holdStill = false, studentName }: LabSceneProps) {
+export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, antialias = false, raisedLiftIds = [], joystickRef, npcTalking = false, npcNod = false, onSelectEquipment, onNpcTap, onMove, moveRequestRef, rig, labelMode, viewMode = 'overview', playerPos, onAim, glowIds = [], onStep, tapPulse = null, goalArrow, arrowTrack, panelReadout = null, panelCloseUp = false, onFps, avatarCue = null, ppe = false, studentLook = DEFAULT_LOOK, discPractice = null, backlashPractice = null, endPlayPractice = null, tonePractice = null, turning = STRAIGHT, turntableCloseUp = null, holdStill = false, studentName }: LabSceneProps) {
   const m = useMaterials()
   const tester = layout.equipment.find((e) => e.id === 'brake-tester-01')
   const vehicle = layout.equipment.find((e) => e.id === 'brake-vehicle-01')
@@ -864,10 +876,21 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
     const f = backlashFaceInRig(backlashPractice?.bl.preload ?? 1)
     return new THREE.Vector3(blBench.x + BL_RIG_AT.x + f.x, blBench.h + f.y, blBench.z + BL_RIG_AT.z + f.z)
   }, [blBench, backlashPractice?.bl.preload])
-  /** 대화·계기 가까이 보기·런아웃·백래시 연습 중에는 카메라를 연출이 쥐고 학생은 멈춰 숨는다 */
+  const epBench = layout.equipment.find((e) => e.id === END_PLAY_BENCH_ID), toneBench = layout.equipment.find((e) => e.id === TONE_BENCH_ID)
+  const epOpen = !!endPlayPractice?.open && !!epBench && !npcTalking && !discOpen && !blOpen
+  const toneOpen = !!tonePractice?.open && !!toneBench && !npcTalking && !discOpen && !blOpen && !epOpen
+  const epCase = endPlayPractice?.c, toneCase = tonePractice?.c
+  /** 두 연습의 가까이 보기(장면 원점 기준 값을 세계 좌표로) */
+  const rangeView = useMemo(() => {
+    const put = (b: SceneEquipment, at: { x: number; z: number }, v: ReturnType<typeof endPlayView>) => ({ ...v, at: new THREE.Vector3(b.x + at.x, b.h, b.z + at.z).add(v.at) })
+    if (epOpen && epBench && epCase) return put(epBench, END_PLAY_RIG_AT, endPlayView(epCase))
+    if (toneOpen && toneBench && toneCase) return put(toneBench, TONE_RIG_AT, toneView(toneCase))
+    return null
+  }, [epOpen, toneOpen, epBench, toneBench, epCase, toneCase])
+  /** 대화·계기 가까이 보기·런아웃·백래시·엔드플레이·톤휠 연습 중에는 카메라를 연출이 쥐고 학생은 멈춰 숨는다 */
   const turningCar = layout.equipment.find((e) => e.id === 'min-turning-radius-01') ?? null
   const ttOpen = turntableCloseUp !== null && !npcTalking && turningCar !== null
-  const camBusy = npcTalking || panelCloseUp || discOpen || blOpen || ttOpen
+  const camBusy = npcTalking || panelCloseUp || discOpen || blOpen || epOpen || toneOpen || ttOpen
   // 목적지 표식(안내 있음): 다음 단계 장비가 있을 때만 자리가 나온다. 장비 이름(글자)으로 기억해 걷는 동안 다시 계산하지 않는다
   const goalId = highlightIds[0] ?? null
   const goal = useMemo(() => goalSpotOf(layout.equipment, goalId), [layout, goalId])
@@ -961,8 +984,8 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
         )
       })}
       {layout.equipment.filter((e) => !(vehicle && tester && (e.id === vehicle.id || e.id === tester.id))).map((e) => (
-        <Equipment key={e.id} e={e} m={m} facing={facingOf(e)} lowSpec={lowSpec} raised={raisedLiftIds.includes(e.id)} glow={glowIds.includes(e.id)} readout={e.kind === 'panel' ? panelReadout : null} disc={e.id === DISC_BENCH_ID ? discPractice : null} backlash={e.id === BACKLASH_BENCH_ID ? backlashPractice : null} steer={e.id === 'min-turning-radius-01' ? turning : null} selected={selectedId === e.id} highlight={highlightIds.includes(e.id)}
-          label={discOpen || blOpen || ttOpen ? null : labelFor(e)} onTap={() => onSelectEquipment(e.id)} />
+        <Equipment key={e.id} e={e} m={m} facing={facingOf(e)} lowSpec={lowSpec} raised={raisedLiftIds.includes(e.id)} glow={glowIds.includes(e.id)} readout={e.kind === 'panel' ? panelReadout : null} disc={e.id === DISC_BENCH_ID ? discPractice : null} backlash={e.id === BACKLASH_BENCH_ID ? backlashPractice : null} endPlay={e.id === END_PLAY_BENCH_ID ? endPlayPractice : null} tone={e.id === TONE_BENCH_ID ? tonePractice : null} steer={e.id === 'min-turning-radius-01' ? turning : null} selected={selectedId === e.id} highlight={highlightIds.includes(e.id)}
+          label={discOpen || blOpen || epOpen || toneOpen || ttOpen ? null : labelFor(e)} onTap={() => onSelectEquipment(e.id)} />
       ))}
       {tester && (
         <group onClick={(ev: ThreeEvent<MouseEvent>) => { if (ev.delta < TAP_MAX_PX) { ev.stopPropagation(); onSelectEquipment(tester.id) } }}>
@@ -994,6 +1017,7 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
       {panelCloseUp && !npcTalking && panel && <PanelCamera panel={panel} facing={facingOf(panel) ?? 0} />}
       {discOpen && discGauge && <DiscCamera gaugeWorld={discGauge} />}
       {blOpen && blGauge && <DiscCamera key="bl" gaugeWorld={blGauge} back={BL_CAM_BACK} xFrac={0.62} />}
+      {rangeView && <DiscCamera key={epOpen ? 'ep' : 'tone'} gaugeWorld={rangeView.at} back={rangeView.back} xFrac={rangeView.xFrac} diam={rangeView.diam} />}
       {ttOpen && turningCar && turntableCloseUp && <TurntableCamera key={turntableCloseUp} car={turningCar} side={turntableCloseUp} />}
       <CameraRig view={viewMode} posRef={posRef} look={look} start={start} face={{ x: (mz.xMin + mz.xMax) / 2, z: (mz.zMin + mz.zMax) / 2 }} />
       {first && !camBusy && <FirstPersonLook posRef={posRef} look={look} />}

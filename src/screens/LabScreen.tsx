@@ -8,6 +8,11 @@ import type { ApprovedTask } from '../domain/types'
 import type { Repository } from '../records/repository'
 import type { DeliveryEnvelope } from '../records/types'
 import { BACKLASH_BENCH_ID, DISC_BENCH_ID, LabScene, type AvatarCue, type BacklashPractice, type DiscPractice } from '../scene/LabScene'
+import { END_PLAY_BENCH_ID } from '../scene/EndPlayRig'
+import { TONE_BENCH_ID } from '../scene/ToneWheelRig'
+import { useEndPlayPractice } from './practice/EndPlayPractice'
+import { useTonePractice } from './practice/TonePractice'
+import { VerdictPick } from './practice/VerdictPick'
 import { backlashTravel, checkBacklash, initialBacklashState, randomBacklashCase, type BacklashState } from '../scene/backlash'
 import { checkRunout, randomDiscCase, type DiscControl } from '../scene/DiscRunout'
 import { needleAngle } from '../scene/dialGauge'
@@ -293,6 +298,9 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
     // 피니언을 안 잡고 밀어 기어가 같이 돌았으면 알려 준다
     if (!st.held && Math.abs(st.p - blPushFrom.current) > 1e-6) setBlMsg({ ok: false, text: '피니언까지 같이 돌아 바늘이 멈추지 않았어요. 이대로는 백래시를 읽을 수 없어요.' })
   }
+  /** 수동변속기 입력축 엔드플레이·톤휠 간극 연습(기록 없음, 결정 D66) — 상태와 창은 screens/practice/ */
+  const [rangeOpen, setRangeOpen] = useState<'endPlay' | 'tone' | null>(null)
+  const endPlay = useEndPlayPractice(spec), tone = useTonePractice(spec)
   const pushHold = (dir: number) => ({
     onPointerDown: (ev: React.PointerEvent) => { (ev.target as HTMLElement).setPointerCapture?.(ev.pointerId); blPushFrom.current = blSt.current.p; blSt.current.push = dir },
     onPointerUp: blStop, onPointerCancel: blStop, onLostPointerCapture: blStop,
@@ -304,15 +312,15 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
 
   const onMove = useCallback((p: Pt, m: boolean) => { setPos(p); setMoving(m) }, [])
   const nearIds = useMemo(() => layout.equipment.filter((e) => nearEquipment(pos, e, NEAR_RADIUS)).map((e) => e.id), [pos, layout])
-  // 두 연습 작업대가 나란해 둘 다 가까우면 더 가까운 쪽 버튼만 보인다
+  // 연습 작업대가 나란해 둘 이상 가까우면 가장 가까운 쪽 버튼만 보인다
   const practiceNear = useMemo(() => {
-    const ids = [DISC_BENCH_ID, BACKLASH_BENCH_ID].filter((id) => nearIds.includes(id))
+    const ids = [DISC_BENCH_ID, BACKLASH_BENCH_ID, END_PLAY_BENCH_ID, TONE_BENCH_ID].filter((id) => nearIds.includes(id))
     const dist = (id: string) => { const e = layout.equipment.find((q) => q.id === id)!; return Math.hypot(pos.x - e.x, pos.z - e.z) }
     return ids.sort((a, b) => dist(a) - dist(b))[0] ?? null
   }, [nearIds, layout, pos])
   const discNear = practiceNear === DISC_BENCH_ID
   const blNear = practiceNear === BACKLASH_BENCH_ID
-  const practicing = discOpen || blOpen
+  const practicing = discOpen || blOpen || rangeOpen !== null
   const panelNear = nearIds.some((id) => layout.equipment.find((e) => e.id === id)?.kind === 'panel')
   const nearNpc = Math.hypot(pos.x - layout.npc.x, pos.z - layout.npc.z) <= NPC_RADIUS
   const selected = layout.equipment.find((e) => e.id === selectedId) ?? null
@@ -434,6 +442,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
     setTtSide(null)
     setDiscOpen(false)
     setBlOpen(false)
+    setRangeOpen(null)
   }
   // 소리는 소리 버튼이 있는 게임 화면(3D)에서만 난다. 기본 화면·도식 모드로 가면 끄고, 돌아와도 꺼진 채로 둔다(설계 2026-11-12 §4.7)
   useEffect(() => { if (!gameUi && soundOn) onSoundChange(false) }, [gameUi, soundOn, onSoundChange])
@@ -450,7 +459,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
             joystickRef={joystickRef} npcTalking={talking} npcNod={!!nodding} viewMode={viewMode} playerPos={pos} onAim={setAimId}
             glowIds={aimId && aimId !== NPC_AIM ? [...nearIds, aimId] : nearIds} onStep={onStep} tapPulse={tapPulse} goalArrow={goalArrow} arrowTrack={arrowTrack}
             panelReadout={run ? ctx?.panel ?? null : null} panelCloseUp={closeUp && !talking} onFps={onFps}
-            avatarCue={avatarCue} ppe={ppe} studentLook={studentLook} discPractice={discPractice} backlashPractice={backlashPractice} turning={turning} turntableCloseUp={talking ? null : ttSide}
+            avatarCue={avatarCue} ppe={ppe} studentLook={studentLook} discPractice={discPractice} backlashPractice={backlashPractice} endPlayPractice={{ ...endPlay.scene, open: rangeOpen === 'endPlay' && !talking }} tonePractice={{ ...tone.scene, open: rangeOpen === 'tone' && !talking }} turning={turning} turntableCloseUp={talking ? null : ttSide}
             onSelectEquipment={selectEquipment} onNpcTap={() => { tapNpc(); if (!gate.closed) setNpcOpen(true) }} onMove={onMove} moveRequestRef={moveRequestRef} rig={rig} labelMode={labelMode} holdStill={recording || codexOpen} studentName={nickname} />
           </SceneGuard>
         </div>
@@ -575,6 +584,10 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
                 {blMsg && <p className={blMsg.ok ? 'ok' : 'bad'}>{blMsg.text}</p>}
               </div>
             )}
+            {!practicing && !viewing && !recording && practiceNear === END_PLAY_BENCH_ID && <button className="g-gaugebtn" data-feel="press" onClick={() => setRangeOpen('endPlay')}><Icon name="look" /> 엔드플레이 연습</button>}
+            {!practicing && !viewing && !recording && practiceNear === TONE_BENCH_ID && <button className="g-gaugebtn" data-feel="press" onClick={() => setRangeOpen('tone')}><Icon name="look" /> 톤휠 간극 연습</button>}
+            {rangeOpen === 'endPlay' && endPlay.panel(() => { endPlay.stop(); setRangeOpen(null) })}
+            {rangeOpen === 'tone' && tone.panel(() => { tone.stop(); setRangeOpen(null) })}
             {closeUp && !recording && <button className="g-gaugebtn on" onClick={() => setCloseUp(false)}>✕ 계기 닫기</button>}
             {ttSide && (
               <div className="g-ttbar" role="group" aria-label="측정판 보기">
@@ -769,16 +782,5 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
       </div>
       {codexOpen && <CodexWindow equipment={layout.equipment} collected={codex} note={codexNote} onClose={closeCodex} />}
     </main>
-  )
-}
-
-/** 연습 판정 고르기(양호·불량) — 답안지의 판정 칸 */
-function VerdictPick({ value, onPick }: { value: Verdict | null; onPick: (v: Verdict) => void }) {
-  return (
-    <span className="g-verdict" role="group" aria-label="판정">
-      {(['good', 'bad'] as const).map((v) => (
-        <button key={v} aria-pressed={value === v} className={value === v ? 'on' : ''} onClick={() => onPick(v)}>{v === 'good' ? '양호' : '불량'}</button>
-      ))}
-    </span>
   )
 }
