@@ -74,7 +74,7 @@ stateDiagram-v2
     ResultSummary --> ConfigurationCheck: 새 수행 또는 모드 변경 전 승인 세션 재확인
 ```
 
-`EndConfirmation`의 ‘계속 수행’은 실제로 중단 직전 상태로 돌아간다. 그림의 Procedure 연결은 대표 표시이며 구현에서는 이전 상태를 보존한다. 새로고침 복원 시 모터 작동 같은 순간 장비 상태를 그대로 재현하지 않고 안전한 정지 상태에서 필요한 조건을 재확인한다. 복원으로 어떤 단계를 다시 확인해야 하는지는 교사 승인 과제 데이터에 둔다.
+`EndConfirmation`의 ‘계속 수행’은 실제로 중단 직전 상태로 돌아간다. 그림의 Procedure 연결은 대표 표시이며 구현에서는 이전 상태를 보존한다. 새로고침 복원 시 모터 작동 같은 순간 장비 상태를 그대로 재현하지 않고 안전한 정지 상태에서 필요한 조건을 재확인한다. 복원으로 어떤 단계를 다시 확인해야 하는지는 교사 승인 과제 데이터에 둔다. **2026-12-27 변경(결정 D59):** 롤러 모터는 예외로 새로고침 전 상태 그대로 이어 한다(MOTOR ON 뒤, MOTOR OFF 전이면 켜진 채).
 
 **평가 진입 차단:** 수식·단위·기준·출처·승인·지원 버전이 미확정이면 `ConfigurationBlocked`이다. 연구용 진입은 layoutConfirmed와 configurationApproval.researchUseApproved도 확인한다. researchUseApproved는 연구자의 사용 허용 상태이며 IRB 승인을 대신하지 않는다. 미확정 설정으로 차량 판정이나 학생 정오를 임의 계산하지 않는다. 공간·화면 시연만 허용할 경우 `runPurpose:demo`, `researchEligible:false`로 표시한다. 배치 검토 전 ‘실제 학교 재현 완료’ 인수도 할 수 없다.
 

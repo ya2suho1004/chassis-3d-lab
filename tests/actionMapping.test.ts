@@ -85,7 +85,7 @@ describe('U2 off 단계의 하위 행동: MOTOR OFF → 주변 확인 → 리프
     expect(ids.slice(-4)).toEqual(['off:motorOff', 'off:liftUp', 'off:exitVehicle', 'off'])
     expect(attempt(done.run, { type: 'subStep', stepId: 'off', action: 'motorOff' }, aid()).outcome).toBe('alreadyCompleted')
   })
-  test('하위 행동 진행 상태는 저장·복원 뒤에도 유지된다(모터는 복원 시 정지)', () => {
+  test('하위 행동 진행 상태는 저장·복원 뒤에도 유지된다(MOTOR OFF를 눌렀으면 모터는 꺼진 채)', () => {
     let s = upToRead()
     s = attempt(s, { type: 'subStep', stepId: 'off', action: 'motorOff' }, aid()).run
     const back = rehydrateRun(serializeRun(s))
