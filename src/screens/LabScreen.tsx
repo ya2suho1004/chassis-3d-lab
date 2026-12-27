@@ -11,6 +11,7 @@ import { BACKLASH_BENCH_ID, DISC_BENCH_ID, LabScene, type AvatarCue, type Backla
 import { backlashTravel, checkBacklash, initialBacklashState, randomBacklashCase, type BacklashState } from '../scene/backlash'
 import { checkRunout, randomDiscCase, type DiscControl } from '../scene/DiscRunout'
 import { needleAngle } from '../scene/dialGauge'
+import { closeKeyboard } from '../app/closeKeyboard'
 import { fmtMm, loadPracticeSpec, PRACTICE_SPEC_SOURCE, practiceOkText, verdictFor, type Verdict } from '../app/practiceSpec'
 import { eventsForStep, prefersReducedMotion, reactionsFor, type ReactionEvent } from '../app/reactions'
 import { rigEvents, type RigLook } from '../app/feelEvents'
@@ -255,6 +256,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
   const discZero = () => { const deg = ((needleAngle(discCtl.current.travel) * 180) / Math.PI) % 360; setDiscBezel(deg) }
   const discNew = () => { setDiscCase(randomDiscCase()); discCtl.current.angle = 0; setDiscBezel(0); setDiscAnswer(''); setDiscVerdict(null); setDiscMsg(null) }
   const discCheck = () => {
+    closeKeyboard() // 결과 글과 눈금판이 자판에 가려지지 않게(D63)
     const v = Number(discAnswer.replace(',', '.'))
     if (!discAnswer.trim() || !Number.isFinite(v)) return setDiscMsg({ ok: false, text: '숫자로 적어 주세요(예: 0.04).' })
     if (!checkRunout(v, discCase)) return setDiscMsg({ ok: false, text: '다시 읽어 보세요. 한 바퀴 돌리는 동안 가장 큰 값 − 가장 작은 값이에요.' })
@@ -276,6 +278,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
   const blNew = () => { const c = randomBacklashCase(); setBlCase(c); blSt.current = { ...initialBacklashState(c), held: blHeld }; setBlBezel(0); setBlAnswer(''); setBlVerdict(null); setBlMsg(null) }
   const blToggleHeld = () => { const h = !blHeld; setBlHeld(h); blSt.current.held = h; setBlMsg(null) }
   const blCheck = () => {
+    closeKeyboard()
     const v = Number(blAnswer.replace(',', '.'))
     if (!blAnswer.trim() || !Number.isFinite(v)) return setBlMsg({ ok: false, text: '숫자로 적어 주세요(예: 0.12).' })
     if (!checkBacklash(v, blCase)) return setBlMsg({ ok: false, text: '다시 읽어 보세요. 한쪽 끝까지 민 자리와 반대쪽 끝까지 민 자리의 차이예요.' })

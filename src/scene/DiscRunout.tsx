@@ -9,6 +9,7 @@ import * as THREE from 'three'
 import { discTravel } from './dialGauge'
 import { DialGaugeModel, DIAL_GAUGE_H_URL } from './models/DialGaugeModel'
 import { assetUrl } from '../app/assetUrl'
+import { prefersReducedMotion } from '../app/reactions'
 
 export const DISC_FIXTURE_URL = assetUrl('models/disc-fixture.glb')
 
@@ -142,6 +143,7 @@ export function DiscCamera({ gaugeWorld, back = [-0.24, 0.065, 0.105], xFrac = 0
   const look = useRef(new THREE.Vector3())
   const panel = useRef<{ left: number; top: number } | null>(null)
   const since = useRef(1)
+  const still = useMemo(prefersReducedMotion, []) // 움직임 줄이기: 다른 카메라처럼 바로 그 자리로(D64)
   useLayoutEffect(() => {
     const pos = camera.position.clone(), quat = camera.quaternion.clone(), fov = camera.fov, near = camera.near
     const target = controls ? controls.target.clone() : null
@@ -164,7 +166,7 @@ export function DiscCamera({ gaugeWorld, back = [-0.24, 0.065, 0.105], xFrac = 0
     const view = camera.view
     if (!view || Math.abs(view.offsetX - f.offX) > 0.5 || Math.abs(view.offsetY - f.offY) > 0.5 || view.fullWidth !== w || view.fullHeight !== h) camera.setViewOffset(w, h, f.offX, f.offY, w, h)
     const goal = new THREE.Vector3(...back).normalize().multiplyScalar(f.dist).add(gaugeWorld)
-    const k = 1 - Math.exp(-5 * Math.min(dt, 0.1))
+    const k = still ? 1 : 1 - Math.exp(-5 * Math.min(dt, 0.1))
     camera.position.lerp(goal, k)
     look.current.lerp(gaugeWorld, k)
     camera.lookAt(look.current)
