@@ -12,6 +12,7 @@ import { END_PLAY_BENCH_ID } from '../scene/EndPlayRig'
 import { TONE_BENCH_ID } from '../scene/ToneWheelRig'
 import { useEndPlayPractice } from './practice/EndPlayPractice'
 import { useTonePractice } from './practice/TonePractice'
+import { VerdictPick } from './practice/VerdictPick'
 import { backlashTravel, checkBacklash, initialBacklashState, randomBacklashCase, type BacklashState } from '../scene/backlash'
 import { checkRunout, randomDiscCase, type DiscControl } from '../scene/DiscRunout'
 import { needleAngle } from '../scene/dialGauge'
@@ -781,16 +782,5 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
       </div>
       {codexOpen && <CodexWindow equipment={layout.equipment} collected={codex} note={codexNote} onClose={closeCodex} />}
     </main>
-  )
-}
-
-/** 연습 판정 고르기(양호·불량) — 답안지의 판정 칸 */
-function VerdictPick({ value, onPick }: { value: Verdict | null; onPick: (v: Verdict) => void }) {
-  return (
-    <span className="g-verdict" role="group" aria-label="판정">
-      {(['good', 'bad'] as const).map((v) => (
-        <button key={v} aria-pressed={value === v} className={value === v ? 'on' : ''} onClick={() => onPick(v)}>{v === 'good' ? '양호' : '불량'}</button>
-      ))}
-    </span>
   )
 }

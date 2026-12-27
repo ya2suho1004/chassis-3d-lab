@@ -19,6 +19,8 @@ export interface PracticeSpec {
 export const DEFAULT_PRACTICE_SPEC: PracticeSpec = { runoutMaxMm: 0.1, backlashMaxMm: 0.1, endPlayMinMm: 0.15, endPlayMaxMm: 0.25, toneGapMinMm: 0.3, toneGapMaxMm: 0.9 }
 export const PRACTICE_SPEC_KEY = 'chassis.practiceSpec.v1'
 export const PRACTICE_SPEC_SOURCE = '실습장 기준(교사 확인)'
+/** 엔드플레이·톤휠 간극 규정값의 출처(사진 17·41의 종이) */
+export const PRACTICE_PAPER_SOURCE = '실습장 규정값 종이'
 
 /** 쓸 수 있는 한계값인지(0 초과 ~ 게이지 범위 10 mm 이하) */
 const okMm = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 10
