@@ -23,7 +23,7 @@ export interface CalcRules {
 export function calcRules(run: TaskRun): CalcRules {
   const { ruleset, taskId } = run.task, turning = taskId === 'min-turning-radius'
   if (!answerFeedbackAllowed(run)) {
-    return { shown: false, formula: `${ROUND} ${RULES_LATER}`, criteria: null, cell: { deviation: '—', sum: '—', radius: '—', verdict: '—' }, noteExample: '어떻게 계산했는지 적어요' }
+    return { shown: false, formula: `${ROUND} ${RULES_LATER}`, criteria: null, cell: { deviation: '—', sum: '—', radius: '—', verdict: '—' }, noteExample: '계산 과정' }
   }
   return {
     shown: true,
