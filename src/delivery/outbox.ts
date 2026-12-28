@@ -10,6 +10,7 @@
 //    시도 상한이 없다(실패해도 재시도 시각이 계속 잡힘, 최대 10분). 다시 보내도 소용없는 사유(NO_AUTO_RETRY_CODES)로 재시도 시각이 빈 기록만 교사 전송에 맡긴다.
 //  - 한 줄 세우기: 어디서 부르든(교사 화면·자동 전송) 앞 처리가 끝난 뒤에 시작하고, 시작할 때 전송함을 새로 읽는다(같은 기록을 겹쳐 보내거나 늦은 실패가 접수 확인을 덮지 않게).
 //  - 안전장치 1: 수업용이 아닌 세션에 학번 형식으로 남은 기록은 서버가 받지 않으므로 교사가 보내도 보내지 않는다(기록·상태 그대로).
+import { ALREADY_ACKNOWLEDGED } from '../records/types'
 import type { Repository, StoredRecord } from '../records/repository'
 import { isStudentNumber } from '../app/session'
 import { isClassSession } from '../app/sessions'
@@ -73,10 +74,13 @@ async function processNow(repo: Repository, deps: SubmitDeps, opts: OutboxOption
     if (auto && deps.online && !deps.online()) { out.push({ recordId: item.recordId, outcome: 'skipped', code: OFFLINE }); continue }
     const rec: StoredRecord = env.uploadStatus === 'uploading' ? { ...item, envelope: { ...env, uploadStatus: 'confirmationPending' } } : item
     const mark = await repo.updateEnvelope(item.recordId, { uploadStatus: 'uploading' })
+    // 목록을 읽은 뒤(또는 보내는 사이) 다른 창이 접수까지 마쳤으면 그 결과를 그대로 둔다(3자 검토 나-8)
+    if (mark.errorCode === ALREADY_ACKNOWLEDGED) { out.push({ recordId: item.recordId, outcome: 'acknowledged', code: null }); continue }
     if (mark.status === 'failed') { out.push({ recordId: item.recordId, outcome: 'saveFailed', code: mark.errorCode ?? 'SAVE_FAILED' }); continue }
     const r = await submitRecord(rec, sendDeps)
     if (r.outcome.kind === 'skipped') { await repo.updateEnvelope(item.recordId, { uploadStatus: env.uploadStatus === 'uploading' ? 'confirmationPending' : env.uploadStatus }); out.push({ recordId: item.recordId, outcome: 'skipped', code: r.outcome.reason }); continue }
     const saved = await repo.updateEnvelope(item.recordId, r.patch)
+    if (saved.errorCode === ALREADY_ACKNOWLEDGED) { out.push({ recordId: item.recordId, outcome: 'acknowledged', code: null }); continue }
     if (saved.status === 'failed') { out.push({ recordId: item.recordId, outcome: 'saveFailed', code: saved.errorCode ?? 'SAVE_FAILED' }); continue }
     const code = 'code' in r.outcome ? r.outcome.code : null
     out.push({ recordId: item.recordId, outcome: r.outcome.kind, code })

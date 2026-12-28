@@ -7,8 +7,7 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { recordInputId } from '../app/focusResponse'
 import { recordWindowBox, scrollDelta } from '../app/recordSteps'
-
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex="0"]'
+import { FOCUSABLE, useWindowKeys, WINDOW_LAYER, wrapTab } from './useWindowKeys'
 
 /** 칸이 든 줄: 계기 그림과 칸을 묶은 줄(.rec-row)을 먼저, 없으면 칸 한 줄(.field), 비채점 칸이면 이름까지(.rec-note) */
 const rowOf = (el: Element): Element => el.closest('.rec-row') ?? el.closest('.field') ?? el.closest('.rec-note') ?? el
@@ -28,14 +27,6 @@ export function focusRecordField(doc: Pick<Document, 'getElementById'>, itemId: 
   revealInBody(rowOf(el))
   el.focus({ preventScroll: true })
   return true
-}
-
-/** Tab이 창 밖으로 나가지 않게: 처음·끝에서 반대쪽으로 돌린다. 돌릴 필요가 없으면 null(브라우저에 맡김) */
-export function wrapTab(items: readonly HTMLElement[], current: Element | null, back: boolean): HTMLElement | null {
-  if (items.length === 0) return null
-  const at = current ? items.indexOf(current as HTMLElement) : -1
-  if (back) return at <= 0 ? items[items.length - 1]! : null
-  return at === -1 || at === items.length - 1 ? items[0]! : null
 }
 
 /** 닫은 뒤 초점: 연 버튼이 보이면 그것, 아니면 다시 열린 작업 목록의 닫기, (all이면) 행동 버튼, 의뢰 카드의 작업 목록 버튼 순.
@@ -63,6 +54,8 @@ export function RecordWindow({ title, onClose, onAskAi, footer, children }: {
   const winRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  // 층만 알린다(위에 뜬 AI 질문 창이 먼저 닫히게). Esc·Tab·초점은 아래에서 스스로 한다
+  const place = useWindowKeys({ layer: WINDOW_LAYER.record, onClose, focus: null, own: true })
   const [box, setBox] = useState(() => recordWindowBox(null, typeof window === 'undefined' ? 800 : window.innerHeight))
 
   // 닫힐 때 연 자리로 초점을 돌려준다(아래 제목 초점보다 먼저 선언해야 연 버튼을 기억한다).
@@ -125,7 +118,7 @@ export function RecordWindow({ title, onClose, onAskAi, footer, children }: {
   }
 
   return (
-    <div className="g-recordwrap" tabIndex={-1} onKeyDown={onKeyDown}>
+    <div className="g-recordwrap" ref={place} tabIndex={-1} onKeyDown={onKeyDown}>
       <div className="g-record" ref={winRef} role="dialog" aria-modal="true" aria-labelledby="rec-title" style={{ top: box.top, maxHeight: box.maxHeight }}>
         <div className="rec-head">
           <h2 id="rec-title" ref={titleRef} tabIndex={-1}>{title}</h2>

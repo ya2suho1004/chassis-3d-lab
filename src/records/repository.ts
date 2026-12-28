@@ -11,7 +11,7 @@
 import type { RecordPayload, SessionContext } from '../domain/record'
 import type { RunSnapshot } from '../domain/taskEngine'
 import { newUuid } from '../domain/uuid'
-import type { DeliveryEnvelope } from './types'
+import { ALREADY_ACKNOWLEDGED, undoesAck, type DeliveryEnvelope } from './types'
 
 export const DB_NAME = 'chassis-3d-lab'
 export const DB_VERSION = 1
@@ -52,6 +52,7 @@ export interface Repository {
   loadRecord(recordId: string): Promise<StoredRecord | null>
   listRecords(): Promise<StoredRecord[]>
   listOutbox(): Promise<StoredRecord[]>
+  /** 전송 상태만 바꾼다. 이미 접수된(acknowledged) 기록은 다른 상태로 되돌리지 않고 ALREADY_ACKNOWLEDGED로 알린다 — 두 창이 함께 보낼 때 늦게 끝난 창이 접수번호를 지우지 않게(3자 검토 나-8) */
   updateEnvelope(recordId: string, patch: Partial<DeliveryEnvelope>): Promise<SaveResult>
   getCurrentRecordId(): string | null
   setCurrentRecordId(id: string): void
@@ -227,6 +228,10 @@ export async function openRepository(opts: { failWrites?: boolean } = {}): Promi
         if (!cur) {
           tx.abort()
           return { status: 'failed', errorCode: 'RECORD_NOT_FOUND' }
+        }
+        if (undoesAck(cur.envelope, patch)) {
+          tx.abort()
+          return { status: 'failed', errorCode: ALREADY_ACKNOWLEDGED }
         }
         // payload는 불변. envelope만 갱신한다.
         store.put({ ...cur, envelope: { ...cur.envelope, ...patch, recordId } })

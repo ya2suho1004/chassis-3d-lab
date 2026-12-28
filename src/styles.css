@@ -316,6 +316,7 @@ button.g-save.bad { font:inherit; font-weight:700; color:#fff; background:#b3261
 .av-nickrow select { font-size:16px; padding:6px 8px; min-height:44px; }
 .av-nickrow button { font-size:16px; padding:6px 12px; }
 .av-overlay { position:fixed; inset:0; z-index:60; overflow:auto; background:#f4f6f8; }
+.av-overlay h1:focus { outline:none; } /* 열 때 초점을 받는 제목(나-19). 누르는 곳이 아니라 테두리를 그리지 않는다 */
 .g-badge b.g-nick { color:#ffe08a; }
 @media (max-width: 720px) {
   /* 폰: 닉네임 한 줄 + 코드·도감 다음 줄(버튼 줄이 꺾이지 않게) */

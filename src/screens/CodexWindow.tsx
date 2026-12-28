@@ -6,7 +6,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { codexCards, codexCount, type CodexEquipment } from '../app/codexList'
 import { Icon, type IconName } from './Icon'
-import { wrapTab } from './RecordWindow'
+import { useWindowKeys, WINDOW_LAYER, wrapTab } from './useWindowKeys'
 
 /** 배치 자료의 장비 종류 → 종류 그림 */
 export const KIND_ICON: Readonly<Record<string, IconName>> = {
@@ -32,6 +32,8 @@ export function CodexWindow({ equipment, collected, note, onClose }: {
 }) {
   const winRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  // 층만 알린다. Esc·Tab·초점은 아래에서 스스로 한다
+  const place = useWindowKeys({ layer: WINDOW_LAYER.codex, onClose, focus: null, own: true })
   const cards = codexCards(equipment, collected)
   const { have, total } = codexCount(equipment, collected)
 
@@ -59,7 +61,7 @@ export function CodexWindow({ equipment, collected, note, onClose }: {
   }
 
   return (
-    <div className="codex-wrap" tabIndex={-1} onKeyDown={onKeyDown} onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <div className="codex-wrap" ref={place} tabIndex={-1} onKeyDown={onKeyDown} onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="codex-win" ref={winRef} role="dialog" aria-modal="true" aria-labelledby="codex-title">
         <div className="codex-head">
           <span className="codex-headico" aria-hidden="true"><Icon name="book" size={22} /></span>

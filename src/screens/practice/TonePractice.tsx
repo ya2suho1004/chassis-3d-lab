@@ -1,5 +1,5 @@
 // 톤휠 간극 연습(기록 없음, 값은 연습용) — 상태와 연습 창. 장면은 src/scene/ToneWheelRig.tsx, 계산은 src/scene/toneWheel.ts.
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { closeKeyboard } from '../../app/closeKeyboard'
 import { fmtMm, PRACTICE_PAPER_SOURCE, practiceRangeOkText, verdictInRange, type PracticeSpec, type Verdict } from '../../app/practiceSpec'
 import { prefersReducedMotion } from '../../app/reactions'
@@ -9,7 +9,7 @@ import { VerdictPick } from './VerdictPick'
 
 const FEEL: Record<BladeFeel, string> = { loose: '헐거워요', drag: '살짝 끌리며 들어가요', blocked: '안 들어가요' }
 
-export function useTonePractice(spec: PracticeSpec): { scene: Omit<TonePractice, 'open'>; panel: (onClose: () => void) => ReactNode; stop: () => void } {
+export function useTonePractice(spec: PracticeSpec): { scene: Omit<TonePractice, 'open'>; panel: (onClose: () => void, keys?: Ref<HTMLDivElement>) => ReactNode; stop: () => void } {
   const [c, setC] = useState(() => randomToneCase())
   const st = useRef<ToneState>(initialToneState(c))
   const [blade, setBlade] = useState(st.current.blade)
@@ -61,8 +61,8 @@ export function useTonePractice(spec: PracticeSpec): { scene: Omit<TonePractice,
   return {
     scene: { st, c },
     stop,
-    panel: (onClose) => (
-      <div className="g-practice" role="dialog" aria-label="톤휠 간극 연습">
+    panel: (onClose, keys) => (
+      <div className="g-practice" role="dialog" aria-label="톤휠 간극 연습" ref={keys}>
         <div className="g-practice-head"><b>톤휠 간극 연습</b><span className="small">기록 없음 · 연습용 값(실측 아님)</span><button className="g-x" aria-label="연습 닫기" onClick={onClose}>✕</button></div>
         <p className="small">톤휠을 돌려 이 끝이 센서와 마주 보게 해요. 그 사이에 날을 바꿔 끼워 보고, 살짝 끌리며 들어가는 날의 두께(간극)를 적어요.</p>
         <p className="g-spec">규정값(앞): 톤휠 간극 {fmtMm(spec.toneGapMinMm)}~{fmtMm(spec.toneGapMaxMm)} mm · {PRACTICE_PAPER_SOURCE}</p>

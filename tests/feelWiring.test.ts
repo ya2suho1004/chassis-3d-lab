@@ -144,7 +144,7 @@ describe('버튼 누름 소리의 허용 구역(설계 §4.1)', () => {
       '<button className="g-chatbtn" data-feel="press" onClick={() => setChatOpen(true)}>',
     ]) expect(lab, s).toContain(s)
     expect(lab.match(/data-feel="press"/g)).toHaveLength(12)
-    expect(npc).toContain('<div className="g-dialog" role="dialog" aria-label="교관과 대화" data-feel="press">')
+    expect(npc).toContain('<div className="g-dialog" role="dialog" aria-label="교관과 대화" data-feel="press" ref={keys}>')
   })
   test('표시(data-feel)를 다는 파일은 실습 화면·교관 대화·과제 패널·도감 창(닫기 버튼, 설계 2026-11-16) 넷뿐이다(판정 파일은 표시의 이름만 안다). 다른 화면에 표시가 붙으면 여기서 걸린다', () => {
     const found: string[] = []
@@ -164,7 +164,7 @@ describe('버튼 누름 소리의 허용 구역(설계 §4.1)', () => {
   })
   test('작업 목록 서랍은 통째로 허용 구역이 아니다: 단계 줄(수행·힌트 버튼)만 소리가 나고, 같은 서랍의 판독·기록 칸과 계산기는 조용하다(답을 적고 내는 곳 — 설계 §5-3)', () => {
     const task = read('src/screens/TaskScreen.tsx')
-    expect(lab).toContain("<aside className={`g-drawer ${drawerOpen ? 'open' : ''}`} aria-hidden={!drawerOpen}>")
+    expect(lab).toContain("<aside className={`g-drawer ${drawerOpen ? 'open' : ''}`} aria-hidden={!drawerOpen} ref={drawerKeys}>")
     expect(task).toContain('<section className="card" data-feel="press">\n          <h2>검사 작업 순서</h2>')
     expect(task.match(/data-feel/g)).toHaveLength(1)
   })

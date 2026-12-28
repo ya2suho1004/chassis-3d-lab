@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test, vi } from 'vitest'
-import { focusRecordField, RecordWindow, restoreFocus, wrapTab } from '../src/screens/RecordWindow'
+import { focusRecordField, RecordWindow, restoreFocus } from '../src/screens/RecordWindow'
+import { wrapTab } from '../src/screens/useWindowKeys'
 
 type WinProps = Parameters<typeof RecordWindow>[0]
 const html = (over: Partial<WinProps> = {}) => renderToStaticMarkup(createElement(RecordWindow, { title: '축중 기록', onClose: () => {}, footer: createElement('button', null, '단계 완료'), children: createElement('p', null, '내용'), ...over }))

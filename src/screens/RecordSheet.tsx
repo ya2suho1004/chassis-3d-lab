@@ -1,6 +1,7 @@
 // 기록 창 안 내용(설계 2026-11-10 §4): 단계마다 계기 그림과 그 단계의 칸만 보인다.
 // 표시창 값은 작업 목록의 숫자식 계기와 같다(새로 보여 주는 값 없음). 계산 단계에는 실제 값 대신 학생이 제출한 값
 // (내가 적은 값)을 보인다 — 판독 실수를 화면이 몰래 고쳐 주지 않게. 비채점 칸(조치·산출 근거)은 점수·기록이 없다.
+import { calcRules } from '../app/calcRules'
 import { calculatorKindOf, type TaskRun } from '../domain/taskEngine'
 import type { TurningRig } from '../scene/turningRig'
 import { NumberField, VerdictField, type FieldIo } from './RecordFields'
@@ -33,6 +34,7 @@ export function RecordSheet({ run, stepId, io, gauge, needles, reviewing, canRev
 }) {
   const task = run.task
   const m = task.measurement
+  const rules = calcRules(run)
   const cond = task.steps.find((s) => s.stepId === stepId)?.completionCondition
   const mine = (id: string) => run.responses.items.find((i) => i.itemId === id)?.finalInput ?? '—'
 
@@ -58,8 +60,8 @@ export function RecordSheet({ run, stepId, io, gauge, needles, reviewing, canRev
   if (cond === 'answersSubmitted') return (
     <>
       <p className="rec-mine">내가 적은 값: 축중 {mine('axleWeight')} · 좌 {mine('left')} · 우 {mine('right')} ({m.unit})</p>
-      <p className="small">산출식: 편차 = (큰 값 − 작은 값) ÷ 축중 × 100, 합 = (좌 + 우) ÷ 축중 × 100. 소수 첫째 자리까지 적고 둘째 자리는 버려요.</p>
-      <p className="small">기준: 편차 {task.ruleset.deviationMaxPercent}% 이내 · 합 뒤축 {task.ruleset.sumMinRearPercent}% 이상 · 둘 다 기준 안이면 양호</p>
+      <p className="small">{rules.formula}</p>
+      {rules.criteria && <p className="small">{rules.criteria}</p>}
       <CalculatorPanel kind={calculatorKindOf(task)} onEvaluate={onCalc} />
       <NumberField itemId="deviation" io={io} decimal />
       <NumberField itemId="sum" io={io} decimal />
@@ -83,14 +85,14 @@ export function RecordSheet({ run, stepId, io, gauge, needles, reviewing, canRev
   if (cond === 'radiusSubmitted') return (
     <>
       <p className="rec-mine">작업지시서: {m.turnDirection ? DIR_LABEL[m.turnDirection] : '-'} · 축거 L {m.wheelbaseM} m · r {m.kingpinOffsetM} m<br />내가 적은 조향각: 좌 {mine('leftAngle')}° · 우 {mine('rightAngle')}°</p>
-      <p className="small">산출식: R = L ÷ sin α + r (α = 회전할 때 바깥쪽 앞바퀴의 최대 조향각). 소수 첫째 자리까지 적고 둘째 자리는 버려요.</p>
+      <p className="small">{rules.formula}</p>
       {m.sinTable && <p className="small sintable">{Object.entries(m.sinTable).map(([a, v]) => `sin ${a}° = ${v}`).join(' · ')}</p>}
-      <p className="small">기준: {task.ruleset.radiusMaxM} m 이하이면 양호</p>
+      {rules.criteria && <p className="small">{rules.criteria}</p>}
       <CalculatorPanel kind={calculatorKindOf(task)} onEvaluate={onCalc} />
       <NumberField itemId="radius" io={io} decimal />
       <VerdictField io={io} radioName={RADIO} />
       <label className="rec-note">산출 근거 <span className="small">(채점·기록 없음)</span>
-        <input value={note} onChange={(e) => onNote(e.target.value)} placeholder="예: L ÷ sin α + r" />
+        <input value={note} onChange={(e) => onNote(e.target.value)} placeholder={rules.noteExample} />
       </label>
     </>
   )

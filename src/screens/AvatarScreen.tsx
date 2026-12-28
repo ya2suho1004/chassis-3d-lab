@@ -49,7 +49,7 @@ export function AvatarScreen({ initial, editing = false, saveNote, onDone, onCan
 
   return (
     <main className="screen avatar wa">
-      <h1>{editing ? '캐릭터 다시 꾸미기' : '내 캐릭터 만들기'}</h1>
+      <h1 tabIndex={editing ? -1 : undefined}>{editing ? '캐릭터 다시 꾸미기' : '내 캐릭터 만들기'}</h1>
       <div className="av-grid">
         <div>
         <p className="av-nick" aria-live="polite">{nicknameOf(p)}</p>

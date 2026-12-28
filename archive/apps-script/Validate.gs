@@ -189,6 +189,16 @@ function validateStepEvents_(p, allowedStepIds, stepPrerequisites) {
     var nextEv = events[exitIndex + 1];
     if (nextEv && !(nextEv.type === 'stepCompleted' && nextEv.stepId === 'off')) errors.push('steps: event after off:exitVehicle is not parent off');
   }
+  // 완료 기록의 앞뒤 맞춤(3자 검토 나-9, D69): 앱은 모든 단계를 마치고 모든 최종 답이 맞아 마지막 교관 검사가 PASSED일 때만 완료로 확정한다.
+  // 신규 접수에서만 본다(이미 저장된 행을 다시 볼 때는 부르지 않는다). 중단 기록은 해당 없음
+  if (registry && p.completionStatus === 'completed') {
+    var lastCheck = null;
+    for (var c = 0; c < events.length; c++) if (events[c].type === 'npcInspected') lastCheck = events[c].reasonCode;
+    if (lastCheck !== 'PASSED') errors.push('completed: last npc inspection is not PASSED');
+    for (var a = 0; a < allowedStepIds.length; a++) if (allowedStepIds[a].indexOf('off:') !== 0 && completedParents[allowedStepIds[a]] !== true) errors.push('completed: step not completed ' + allowedStepIds[a]);
+    var groups = [p.measurementInputs, p.calculationAnswers, p.judgmentAnswers];
+    for (var g = 0; g < groups.length; g++) if (Array.isArray(groups[g])) for (var h = 0; h < groups[g].length; h++) if (groups[g][h].finalCorrect !== true) errors.push('completed: final answer not correct');
+  }
   return errors;
 }
 
