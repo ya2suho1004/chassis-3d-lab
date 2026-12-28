@@ -462,7 +462,8 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
   }
 
   const nextIdx = task.steps.findIndex((s) => s.stepId === run.nextStepId)
-  const nearKey = proximity ? proximity.nearIds.join(',') : ''
+  // 이 과제가 쓰는 장비만 본다: 다른 장비 곁을 지날 때마다 실습 화면을 한 번 더 그리지 않게(나-21)
+  const nearKey = proximity ? proximity.nearIds.filter((id) => task.steps.some((s) => s.equipmentId === id)).join(',') : ''
   useEffect(() => {
     if (!onContext) return
     const g = run.difficultyMode === 'guided' && nextIdx >= 0

@@ -2,7 +2,7 @@
 // 이 장면은 '개발용 임시 배치'를 그린다. 실제 학교 재현 완료가 아니다(layoutConfirmed=false).
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Html, OrbitControls, useProgress } from '@react-three/drei'
-import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { distanceToFootprint, facingTester, footprintOf, labelState, outsideShift, withVehicleAt, type LabelMode, type Pt, type SceneEquipment, type SceneLayout } from './layoutModel'
@@ -79,8 +79,8 @@ export interface LabSceneProps {
   labelMode: LabelMode
   /** 시점(게임 화면). 없으면 내려다보기 */
   viewMode?: ViewMode
-  /** 학생 위치(1인칭 이름표 거리 판단) */
-  playerPos?: Pt
+  /** 학생이 지금 선 자리를 받아 갈 ref(게임 화면). 장면이 뜰 때 시작점으로 놓고 걷는 동안 매 화면 바꾼다. 주면 이름표가 이 자리와의 거리를 따른다 */
+  posRef?: React.MutableRefObject<Pt>
   /** 1인칭 가운데 조준점이 가리키는 장비 ID(교관은 '__npc'), 없으면 null. 바뀔 때만 부른다 */
   onAim?: (id: string | null) => void
   /** 바닥 둘레가 빛나는 장비(가까이 있는 장비·조준한 장비) */
@@ -143,8 +143,8 @@ function BlobShadow({ size = 0.95 }: { size?: number }) {
 }
 
 /** speed: 현재 이동 속도(m/s, Walker의 ref). 걷기 동작 재생 속도를 여기서 프레임마다 정해 rate ref로 넘긴다(React 상태를 거치지 않는다) */
-/** name: 머리 위 닉네임(설계 2026-11-16-debrief-and-free-roam 1-1). 없으면 이름표를 그리지 않는다 */
-function Avatar({ pos, heading, moving, speed, oneShot, ppe, look, name }: { pos: Pt; heading: React.MutableRefObject<number>; moving: boolean; speed: React.MutableRefObject<number>; oneShot: AvatarAction | null; ppe: boolean; look: CharacterLook; name?: string }) {
+/** name: 머리 위 닉네임(설계 2026-11-16-debrief-and-free-roam 1-1). 없으면 이름표를 그리지 않는다. place: 몸 묶음을 Walker에 넘긴다(자리는 Walker가 정한다) */
+function Avatar({ place, heading, moving, speed, oneShot, ppe, look, name }: { place: (g: THREE.Group | null) => void; heading: React.MutableRefObject<number>; moving: boolean; speed: React.MutableRefObject<number>; oneShot: AvatarAction | null; ppe: boolean; look: CharacterLook; name?: string }) {
   const outfit = useMemo(() => (ppe ? { ...STUDENT_OUTFIT, shoes: SAFETY_SHOES } : STUDENT_OUTFIT), [ppe])
   const turn = useRef<THREE.Group>(null)
   const rate = useRef(1)
@@ -160,7 +160,7 @@ function Avatar({ pos, heading, moving, speed, oneShot, ppe, look, name }: { pos
   })
   const code = <Person suit={STUDENT_OUTFIT.top} helmet="#ffd600" />
   return (
-    <group position={[pos.x, 0, pos.z]}>
+    <group ref={place}>
       <BlobShadow />
       <group ref={turn}>
         <ModelSlot key={look.body} fallback={code}><CharacterModel action={moving ? 'Walk' : oneShot ?? 'Idle'} outfit={outfit} goggles={ppe} look={look} rate={rate} /></ModelSlot>
@@ -746,7 +746,9 @@ function Walker({ layout, vehiclePose, start, onMove, requestRef, lowSpec, joyst
   const outside = vehiclePose === 'outside'
   const grid = useMemo(() => buildNavGrid(withVehicleAt(layout, outside ? 'outside' : 'onRollers')), [layout, outside])
   const gridRef = useRef(grid)
-  const [pos, setPos] = useState<Pt>(start)
+  // 캐릭터 자리는 React를 거치지 않고 매 화면 직접 옮긴다(나-21)
+  const body = useRef<THREE.Group | null>(null)
+  const place = useCallback((g: THREE.Group | null) => { body.current = g; if (g) g.position.set(posRef.current.x, 0, posRef.current.z) }, [posRef])
   // 1인칭은 카메라를 FirstPersonLook이 눈높이에 직접 둔다. 궤도 시점만 이동량만큼 카메라를 함께 옮긴다
   const orbitFollow = view !== 'first'
   const targetY = view === 'first' ? 1.0 : ORBIT_PRESET[view].targetY
@@ -862,7 +864,7 @@ function Walker({ layout, vehiclePose, start, onMove, requestRef, lowSpec, joyst
         camera.position.z += nextPos.z - prev.z
         if (controls) { controls.target.set(nextPos.x, targetY, nextPos.z); controls.update() }
       }
-      setPos(nextPos)
+      if (body.current) body.current.position.set(nextPos.x, 0, nextPos.z)
       unreported.current = true
     }
     // 걷기·서기는 현재 속도로 판정(이력 있음). 걷는 동안 0.25초마다, 설 때 한 번 알린다
@@ -888,10 +890,10 @@ function Walker({ layout, vehiclePose, start, onMove, requestRef, lowSpec, joyst
   // 대화 중에는 학생을 숨겨 교관을 가리지 않게 한다(게임 대화 장면처럼). 1인칭은 내 몸을 숨긴다.
   // 머리 위 이름표(drei Html)는 부모의 visible을 따르지 않으므로 숨길 때는 아예 그리지 않는다
   const shown = studentShown(frozen, view)
-  return <group visible={shown}><Avatar pos={pos} heading={heading} moving={walking} speed={speed} oneShot={oneShot} ppe={ppe} look={look} name={shown ? name : undefined} /></group>
+  return <group visible={shown}><Avatar place={place} heading={heading} moving={walking} speed={speed} oneShot={oneShot} ppe={ppe} look={look} name={shown ? name : undefined} /></group>
 }
 
-export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, antialias = false, raisedLiftIds = [], joystickRef, npcTalking = false, npcNod = false, onSelectEquipment, onNpcTap, onMove, moveRequestRef, rig, labelMode, viewMode = 'overview', playerPos, onAim, glowIds = [], onStep, tapPulse = null, goalArrow, arrowTrack, panelReadout = null, panelCloseUp = false, onFps, avatarCue = null, ppe = false, studentLook = DEFAULT_LOOK, discPractice = null, backlashPractice = null, endPlayPractice = null, tonePractice = null, turning = STRAIGHT, turntableCloseUp = null, holdStill = false, studentName }: LabSceneProps) {
+export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, antialias = false, raisedLiftIds = [], joystickRef, npcTalking = false, npcNod = false, onSelectEquipment, onNpcTap, onMove, moveRequestRef, rig, labelMode, viewMode = 'overview', posRef: givenPos, onAim, glowIds = [], onStep, tapPulse = null, goalArrow, arrowTrack, panelReadout = null, panelCloseUp = false, onFps, avatarCue = null, ppe = false, studentLook = DEFAULT_LOOK, discPractice = null, backlashPractice = null, endPlayPractice = null, tonePractice = null, turning = STRAIGHT, turntableCloseUp = null, holdStill = false, studentName }: LabSceneProps) {
   const m = useMaterials()
   const tester = layout.equipment.find((e) => e.id === 'brake-tester-01')
   const vehicle = layout.equipment.find((e) => e.id === 'brake-vehicle-01')
@@ -929,21 +931,43 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
   // 목적지 표식(안내 있음): 다음 단계 장비가 있을 때만 자리가 나온다. 장비 이름(글자)으로 기억해 걷는 동안 다시 계산하지 않는다
   const goalId = highlightIds[0] ?? null
   const goal = useMemo(() => goalSpotOf(layout.equipment, goalId), [layout, goalId])
-  const posRef = useRef<Pt>(start)
+  const ownPos = useRef<Pt>(start)
+  const posRef = givenPos ?? ownPos
+  // 장면이 새로 뜨면 학생은 시작점에 선다(화면을 오가도 ref는 실습 화면에 남아 있다)
+  const placed = useRef(false)
+  if (!placed.current) { placed.current = true; posRef.current = start }
   const look = useRef({ yaw: 0, pitch: 0 })
   const first = viewMode === 'first'
   const orbit = ORBIT_PRESET[first ? 'overview' : viewMode]
-  const me = playerPos ?? start
+  /** 이름표 거리를 재는 자리: Walker가 마지막으로 알린 자리(걷는 동안 0.25초마다). 기본 화면은 시작점 그대로 */
+  const reported = useRef<Pt>(start)
+  const me = reported.current
   /** 이름표·표시·숨김. 'near'(게임 기본)는 가까운 것만 이름표, 먼 작동 장비는 ◆. 다른 모드의 1인칭은 가까운 것만(고른 것·강조는 늘) */
-  const labelFor = (e: SceneEquipment): LabelKind => {
+  const labelFor = (e: SceneEquipment, at: Pt = me): LabelKind => {
     const sel = selectedId === e.id, hl = highlightIds.includes(e.id)
-    const k = labelState(labelMode, { selected: sel, highlight: hl, interactive: e.interactive, aimed: glowIds.includes(e.id), distance: distanceToFootprint(me, e) })
-    if (k === 'label' && first && labelMode !== 'near' && !firstPersonLabel(me, e, sel || hl)) return null
+    const k = labelState(labelMode, { selected: sel, highlight: hl, interactive: e.interactive, aimed: glowIds.includes(e.id), distance: distanceToFootprint(at, e) })
+    if (k === 'label' && first && labelMode !== 'near' && !firstPersonLabel(at, e, sel || hl)) return null
     return k
   }
-  const npcDist = Math.hypot(me.x - layout.npc.x, me.z - layout.npc.z)
   /** 교관 이름표: 'near'·1인칭에서 멀면 짧게("교관"), 1인칭에서 아주 멀면 숨김 */
-  const npcLabel: 'full' | 'short' | null = first && labelMode !== 'near' ? (npcDist <= FIRST_LABEL_RADIUS ? 'full' : null) : labelMode === 'near' && npcDist > 5 ? 'short' : 'full'
+  const npcLabelAt = (at: Pt): 'full' | 'short' | null => {
+    const d = Math.hypot(at.x - layout.npc.x, at.z - layout.npc.z)
+    return first && labelMode !== 'near' ? (d <= FIRST_LABEL_RADIUS ? 'full' : null) : labelMode === 'near' && d > 5 ? 'short' : 'full'
+  }
+  const npcLabel = npcLabelAt(me)
+  /** 그 자리에서 보일 이름표 전부를 한 줄로. 이 글이 같으면 장면을 다시 그리지 않는다(나-21) */
+  const labelKey = (at: Pt) => `${layout.equipment.map((e) => labelFor(e, at)).join()}|${npcLabelAt(at)}`
+  const [, redraw] = useReducer((n: number) => n + 1, 0)
+  const reportRef = useRef<(p: Pt, moving: boolean) => void>(onMove)
+  reportRef.current = (p, moving) => {
+    if (givenPos) {
+      const before = labelKey(reported.current)
+      reported.current = p
+      if (labelKey(p) !== before) redraw()
+    }
+    onMove(p, moving)
+  }
+  const report = useCallback((p: Pt, moving: boolean) => reportRef.current(p, moving), [])
   const mz = layout.mainZone
   const ab = layout.absProtrusion
   const onFloorTap = (ev: ThreeEvent<MouseEvent>) => {
@@ -1046,7 +1070,7 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
       {/* 시작점 표시 */}
       <mesh rotation-x={-Math.PI / 2} position={[layout.studentStart.x, 0.02, layout.studentStart.z]} receiveShadow><ringGeometry args={[0.3, 0.45, 24]} /><meshStandardMaterial color={PALETTE.line} roughness={0.5} /></mesh>
       <TapRing pulse={tapPulse} />
-      <Walker layout={layout} vehiclePose={rig.vehicle} start={start} onMove={onMove} requestRef={requestRef} lowSpec={lowSpec} joystickRef={joystickRef} frozen={camBusy} holdStill={holdStill} posRef={posRef} view={viewMode} onStep={onStep} cue={avatarCue} ppe={ppe} look={studentLook} name={studentName} />
+      <Walker layout={layout} vehiclePose={rig.vehicle} start={start} onMove={report} requestRef={requestRef} lowSpec={lowSpec} joystickRef={joystickRef} frozen={camBusy} holdStill={holdStill} posRef={posRef} view={viewMode} onStep={onStep} cue={avatarCue} ppe={ppe} look={studentLook} name={studentName} />
       {npcTalking && <NpcCamera npc={layout.npc} facing={NPC_FACING[layout.npc.facing ?? 'west'] ?? 0} />}
       {panelCloseUp && !npcTalking && panel && <PanelCamera panel={panel} facing={facingOf(panel) ?? 0} />}
       {discOpen && discGauge && <DiscCamera gaugeWorld={discGauge} />}

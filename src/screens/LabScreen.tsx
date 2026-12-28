@@ -30,7 +30,8 @@ import { DONE_LINE, NOD_LINE } from '../app/requests'
 import { actionForStep, actionTarget, newCue } from '../scene/avatarActions'
 import { brakeRigState } from '../scene/brakeRig'
 import { turningRigState } from '../scene/turningRig'
-import { layoutForEntry, loadSceneLayout, nearEquipment, NEAR_RADIUS, type LabelMode, type Pt } from '../scene/layoutModel'
+import { layoutForEntry, loadSceneLayout, type LabelMode, type Pt } from '../scene/layoutModel'
+import { playerZone, sameZone } from '../app/playerZone'
 import { TaskScreen, type TaskContext } from './TaskScreen'
 import { FeedbackBox } from './FeedbackBox'
 import { saveBadge, type SaveState, type TakenOver } from '../app/saveRecovery'
@@ -55,11 +56,13 @@ import { chatTaskId, loadBadge, nextHighlightId, roamLine } from '../app/labGuid
 import { DEFAULT_PROFILE, nicknameOf, type AvatarProfile } from '../app/avatar'
 import { addToCodex, loadCodex } from '../app/codexStore'
 import { CodexWindow } from './CodexWindow'
+import { useWindowKeys, WINDOW_LAYER } from './useWindowKeys'
 import type { DifficultyMode } from '../domain/taskEngine'
 import { chatStepIdFor } from '../app/stepDisplayOrder'
 import { codeLabel } from '../app/session'
 
 const NPC_RADIUS = 2.0
+const PRACTICE_BENCHES = [DISC_BENCH_ID, BACKLASH_BENCH_ID, END_PLAY_BENCH_ID, TONE_BENCH_ID]
 const baseLayout = loadSceneLayout(rawLayout)
 const BASIS_LABEL: Record<string, string> = { measured: '실측', 'measured-partial': '부분 실측', sketch: '스케치 비례', assumption: '가정', teacher: '교사 답' }
 
@@ -107,8 +110,13 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
   onTakenOver?: (why: TakenOver) => void
 }) {
   const layout = useMemo(() => layoutForEntry(baseLayout, session.vehicleEntryDirection), [session.vehicleEntryDirection])
-  const [pos, setPos] = useState<Pt>(layout.studentStart)
+  /** 학생이 지금 선 자리. 장면(Walker)이 매 화면 바꾼다 — 상태가 아니라서 걷는 동안 이 화면을 다시 그리지 않는다(나-21) */
+  const posRef = useRef<Pt>(layout.studentStart)
+  /** 선 자리에서 화면에 쓰이는 것(가까운 장비·연습대·교관 근처). 이 값이 바뀔 때만 다시 그린다 */
+  const [zone, setZone] = useState(() => playerZone(layout, layout.studentStart, PRACTICE_BENCHES, NPC_RADIUS))
+  const zoneRef = useRef(zone)
   const [moving, setMoving] = useState(false)
+  const movingRef = useRef(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   /** 올려 둔 리프트(보기 전용 — 과제 기록·판정과 무관) */
   const [raisedLifts, setRaisedLifts] = useState<string[]>([])
@@ -304,19 +312,21 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
     onPointerUp: () => { discCtl.current.spin = 0 }, onPointerCancel: () => { discCtl.current.spin = 0 }, onLostPointerCapture: () => { discCtl.current.spin = 0 },
   })
 
-  const onMove = useCallback((p: Pt, m: boolean) => { setPos(p); setMoving(m) }, [])
-  const nearIds = useMemo(() => layout.equipment.filter((e) => nearEquipment(pos, e, NEAR_RADIUS)).map((e) => e.id), [pos, layout])
-  // 연습 작업대가 나란해 둘 이상 가까우면 가장 가까운 쪽 버튼만 보인다
-  const practiceNear = useMemo(() => {
-    const ids = [DISC_BENCH_ID, BACKLASH_BENCH_ID, END_PLAY_BENCH_ID, TONE_BENCH_ID].filter((id) => nearIds.includes(id))
-    const dist = (id: string) => { const e = layout.equipment.find((q) => q.id === id)!; return Math.hypot(pos.x - e.x, pos.z - e.z) }
-    return ids.sort((a, b) => dist(a) - dist(b))[0] ?? null
-  }, [nearIds, layout, pos])
+  /** 장면이 걷는 동안 0.25초마다, 설 때 한 번 부른다 */
+  const onMove = useCallback((p: Pt, m: boolean) => {
+    const next = playerZone(layout, p, PRACTICE_BENCHES, NPC_RADIUS)
+    if (!sameZone(zoneRef.current, next)) { zoneRef.current = next; setZone(next) }
+    // 같은 값을 다시 넣으면 React가 이 화면을 한 번 더 부를 때가 있어 바뀔 때만 넣는다
+    if (movingRef.current !== m) { movingRef.current = m; setMoving(m) }
+    // 화면을 다시 그리지 않는 동안에도 화살표가 다닐 띠는 전처럼 다시 잰다(내려앉는 중인 카드처럼 그린 뒤에 자리가 바뀌는 것이 있다)
+    arrowTrack.current = measureTrack(goalArrow.current?.parentElement ?? null)
+  }, [layout])
+  // 연습 작업대가 나란해 둘 이상 가까우면 가장 가까운 쪽 버튼만 보인다(practiceNear)
+  const { nearIds, practiceNear, nearNpc } = zone
   const discNear = practiceNear === DISC_BENCH_ID
   const blNear = practiceNear === BACKLASH_BENCH_ID
   const practicing = discOpen || blOpen || rangeOpen !== null
   const panelNear = nearIds.some((id) => layout.equipment.find((e) => e.id === id)?.kind === 'panel')
-  const nearNpc = Math.hypot(pos.x - layout.npc.x, pos.z - layout.npc.z) <= NPC_RADIUS
   const selected = layout.equipment.find((e) => e.id === selectedId) ?? null
   /** 다음 단계 장비 강조 — 안내 있음일 때만(app/labGuide) */
   const requiredNow = nextHighlightId(run)
@@ -365,6 +375,22 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
   const askAiFromRecord = () => { setChatOpen(true); setTimeout(() => document.querySelector<HTMLElement>('.g-chat .g-x')?.focus({ preventScroll: true }), 50) }
   /** 질문 창 닫기: 기록 창 위에서 열었으면 창 머리의 AI 질문 단추로 초점을 돌린다(Esc·Tab이 창 안에 머물게) */
   const closeChat = () => { setChatOpen(false); if (recording) setTimeout(() => document.querySelector<HTMLElement>('.g-record .rec-ai')?.focus({ preventScroll: true }), 0) }
+
+  /** 떠 있는 창의 키보드 규칙(나-19): Esc는 닫기 단추와 같은 함수를 부른다 */
+  const closeDisc = () => { discCtl.current.spin = 0; setDiscOpen(false) }
+  const closeBacklash = () => { blSt.current.push = 0; setBlOpen(false) }
+  const closeRange = () => { (rangeOpen === 'endPlay' ? endPlay : tone).stop(); setRangeOpen(null) }
+  const menuKeys = useWindowKeys({ layer: WINDOW_LAYER.menu, onClose: () => setMenuOpen(false), focus: null }) // 초점은 닫기 단추이기도 한 ☰에 그대로
+  const gaugeKeys = useWindowKeys({ layer: WINDOW_LAYER.gauge, onClose: () => setCloseUp(false), focus: 'self', trap: false })
+  const dialKeys = useWindowKeys({ layer: WINDOW_LAYER.dial, onClose: () => setTtSide(null), focus: 'button:last-child' })
+  const discKeys = useWindowKeys({ layer: WINDOW_LAYER.practice, onClose: closeDisc, focus: '.g-x' })
+  const blKeys = useWindowKeys({ layer: WINDOW_LAYER.practice, onClose: closeBacklash, focus: '.g-x' })
+  const rangeKeys = useWindowKeys({ layer: WINDOW_LAYER.practice, onClose: closeRange, focus: '.g-x' })
+  const drawerKeys = useWindowKeys({ layer: WINDOW_LAYER.drawer, onClose: () => setDrawerOpen(false), focus: '.g-x', open: drawerOpen })
+  const chatKeys = useWindowKeys({ layer: WINDOW_LAYER.chat, onClose: closeChat, focus: '.g-x', open: chatOpen })
+  const guideKeys = useWindowKeys({ layer: WINDOW_LAYER.guide, onClose: closeGuide, focus: 'button' })
+  const avatarKeys = useWindowKeys({ layer: WINDOW_LAYER.avatar, onClose: () => setAvatarEdit(false), focus: 'h1' })
+  const nodKeys = useWindowKeys({ layer: WINDOW_LAYER.dialog, onClose: () => finishNow(), focus: '.g-bubble' }) // 단추가 '결과 보기' 하나뿐이라 Esc도 그것과 같다
 
   /** 가까이 보기·연습·기록 창이 열린 동안에는 장면 누름에 반응하지 않는다 — 답을 읽고 적는 곳은 조용하다(설계 2026-11-12 §5-3·§5-9). 고르기와 도감 등록은 그대로 한다 */
   const sceneQuiet = viewing || practicing || recording
@@ -450,7 +476,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
         <div className="g-canvas">
           <SceneGuard note={sceneFailNote}>
           <LabScene layout={layout} start={layout.studentStart} selectedId={selectedId} highlightIds={requiredNow ? [requiredNow] : []} lowSpec={lowSpec} antialias={antialias} raisedLiftIds={raisedLifts}
-            joystickRef={joystickRef} npcTalking={talking} npcNod={!!nodding} viewMode={viewMode} playerPos={pos} onAim={setAimId}
+            joystickRef={joystickRef} npcTalking={talking} npcNod={!!nodding} viewMode={viewMode} posRef={posRef} onAim={setAimId}
             glowIds={aimId && aimId !== NPC_AIM ? [...nearIds, aimId] : nearIds} onStep={onStep} tapPulse={tapPulse} goalArrow={goalArrow} arrowTrack={arrowTrack}
             panelReadout={run ? ctx?.panel ?? null : null} panelCloseUp={closeUp && !talking} onFps={onFps}
             avatarCue={avatarCue} ppe={ppe} studentLook={studentLook} discPractice={discPractice} backlashPractice={backlashPractice} endPlayPractice={{ ...endPlay.scene, open: rangeOpen === 'endPlay' && !talking }} tonePractice={{ ...tone.scene, open: rangeOpen === 'tone' && !talking }} turning={turning} turntableCloseUp={talking ? null : ttSide}
@@ -478,7 +504,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
               <button className="g-icon" data-feel="none" aria-label={soundOn ? '소리 끄기' : '소리 켜기'} aria-pressed={soundOn} onClick={toggleSound}><Icon name={soundOn ? 'soundOn' : 'soundOff'} size={22} /></button>
               <button className="g-icon" aria-label="메뉴" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>☰</button>
               {menuOpen && (
-                <div className="g-menu" role="menu">
+                <div className="g-menu" role="menu" ref={menuKeys}>
                   {after && <button onClick={() => { setMenuOpen(false); onEnd?.() }}>마치기</button>}
                   <button onClick={() => { setAvatarEdit(true); setMenuOpen(false) }}>캐릭터 다시 꾸미기</button>
                   <button onClick={() => { setGuideOpen(true); setMenuOpen(false) }}>조작 안내 다시 보기</button>
@@ -539,8 +565,8 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
             {run && !viewing && !practicing && !recording && turningNear && <button className="g-gaugebtn" data-feel="press" onClick={() => setTtSide('left')}><Icon name="gauge" /> 측정판 보기</button>}
             {!practicing && !viewing && !recording && discNear && <button className="g-gaugebtn" data-feel="press" onClick={() => { setDiscOpen(true); setDiscMsg(null) }}><Icon name="look" /> 디스크 런아웃 연습</button>}
             {discOpen && (
-              <div className="g-practice" role="dialog" aria-label="디스크 런아웃 연습">
-                <div className="g-practice-head"><b>디스크 런아웃 연습</b><span className="small">기록 없음 · 연습용 값(실측 아님)</span><button className="g-x" aria-label="연습 닫기" onClick={() => { discCtl.current.spin = 0; setDiscOpen(false) }}>✕</button></div>
+              <div className="g-practice" role="dialog" aria-label="디스크 런아웃 연습" ref={discKeys}>
+                <div className="g-practice-head"><b>디스크 런아웃 연습</b><span className="small">기록 없음 · 연습용 값(실측 아님)</span><button className="g-x" aria-label="연습 닫기" onClick={closeDisc}>✕</button></div>
                 <p className="small">디스크를 천천히 돌려 바늘이 가장 작게 가는 곳에서 영점을 맞추고, 다시 한 바퀴 돌리며 가장 크게 가는 값(런아웃)을 읽어 적어요. 1눈금 = 0.01 mm.</p>
                 <p className="g-spec">규정값(정비 한계): 런아웃 {fmtMm(spec.runoutMaxMm)} mm 이하 · {PRACTICE_SPEC_SOURCE}</p>
                 <div className="g-practice-row">
@@ -559,8 +585,8 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
             )}
             {!practicing && !viewing && !recording && blNear && <button className="g-gaugebtn" data-feel="press" onClick={() => { setBlOpen(true); setBlMsg(null) }}><Icon name="look" /> 차동기어 백래시 연습</button>}
             {blOpen && (
-              <div className="g-practice" role="dialog" aria-label="차동기어 백래시 연습">
-                <div className="g-practice-head"><b>차동기어 백래시 연습</b><span className="small">기록 없음 · 연습용 값(실측 아님)</span><button className="g-x" aria-label="연습 닫기" onClick={() => { blSt.current.push = 0; setBlOpen(false) }}>✕</button></div>
+              <div className="g-practice" role="dialog" aria-label="차동기어 백래시 연습" ref={blKeys}>
+                <div className="g-practice-head"><b>차동기어 백래시 연습</b><span className="small">기록 없음 · 연습용 값(실측 아님)</span><button className="g-x" aria-label="연습 닫기" onClick={closeBacklash}>✕</button></div>
                 <p className="small">게이지는 링기어 이빨의 바깥쪽 끝에, 이빨 면과 직각으로 대 두었어요. 링기어를 한쪽 끝까지 밀었다가 반대쪽 끝까지 밀어, 바늘이 오간 폭(백래시)을 적어요. 1눈금 = 0.01 mm.</p>
                 <p className="g-spec">규정값(정비 한계): 백래시 {fmtMm(spec.backlashMaxMm)} mm 이하 · {PRACTICE_SPEC_SOURCE}</p>
                 <div className="g-practice-row">
@@ -580,11 +606,11 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
             )}
             {!practicing && !viewing && !recording && practiceNear === END_PLAY_BENCH_ID && <button className="g-gaugebtn" data-feel="press" onClick={() => setRangeOpen('endPlay')}><Icon name="look" /> 엔드플레이 연습</button>}
             {!practicing && !viewing && !recording && practiceNear === TONE_BENCH_ID && <button className="g-gaugebtn" data-feel="press" onClick={() => setRangeOpen('tone')}><Icon name="look" /> 톤휠 간극 연습</button>}
-            {rangeOpen === 'endPlay' && endPlay.panel(() => { endPlay.stop(); setRangeOpen(null) })}
-            {rangeOpen === 'tone' && tone.panel(() => { tone.stop(); setRangeOpen(null) })}
-            {closeUp && !recording && <button className="g-gaugebtn on" onClick={() => setCloseUp(false)}>✕ 계기 닫기</button>}
+            {rangeOpen === 'endPlay' && endPlay.panel(closeRange, rangeKeys)}
+            {rangeOpen === 'tone' && tone.panel(closeRange, rangeKeys)}
+            {closeUp && !recording && <button className="g-gaugebtn on" ref={gaugeKeys} onClick={() => setCloseUp(false)}>✕ 계기 닫기</button>}
             {ttSide && (
-              <div className="g-ttbar" role="group" aria-label="측정판 보기">
+              <div className="g-ttbar" role="group" aria-label="측정판 보기" ref={dialKeys}>
                 <button className={ttSide === 'left' ? 'on' : ''} aria-pressed={ttSide === 'left'} onClick={() => setTtSide('left')}>◀ 좌측 바퀴</button>
                 <button className={ttSide === 'right' ? 'on' : ''} aria-pressed={ttSide === 'right'} onClick={() => setTtSide('right')}>우측 바퀴 ▶</button>
                 <button onClick={() => setTtSide(null)}>✕ 닫기</button>
@@ -609,7 +635,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
           </div>
         )}
         {loadedOnce && guideOpen && !talking && !recording && !codexOpen && (
-          <div className="g-guide" role="dialog" aria-label="조작 안내">
+          <div className="g-guide" role="dialog" aria-label="조작 안내" ref={guideKeys}>
             <b>조작 안내</b>
             <ul>
               <li><Icon name="joystick" /> 왼쪽 조이스틱(키보드 W·A·S·D) 또는 바닥을 눌러 걷기</li>
@@ -625,7 +651,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
 
         {/* 과제 패널은 늘 붙여 두고(상태·자동 저장 유지) 서랍으로만 열고 닫는다 */}
         {run && (
-          <aside className={`g-drawer ${drawerOpen ? 'open' : ''}`} aria-hidden={!drawerOpen}>
+          <aside className={`g-drawer ${drawerOpen ? 'open' : ''}`} aria-hidden={!drawerOpen} ref={drawerKeys}>
             <button className="g-x" data-feel="press" aria-label="작업 목록 닫기" onClick={() => setDrawerOpen(false)}>✕</button>
             <TaskScreen repo={repo} noRecord={noRecord} session={session} initialRun={run} embedded initialSaveStatus={saveStatusRef.current} onSaveStatus={onSaveStatus} onRunChange={onRunChange} onContext={onContext}
               proximity={{ nearIds, labelOf: (id) => layout.equipment.find((e) => e.id === id)?.label ?? id }}
@@ -636,7 +662,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
         {/* 기록 창 자리(설계 2026-11-10): 작업 목록 밖에 두어 목록을 닫아도 창이 보인다. 층은 z 7(질문 창 아래) */}
         <div className="g-recordhost" ref={setRecordHost} />
         {!noRecord && (
-          <aside className={`g-chat ${chatOpen ? 'open' : ''}`} aria-hidden={!chatOpen}>
+          <aside className={`g-chat ${chatOpen ? 'open' : ''}`} aria-hidden={!chatOpen} ref={chatKeys}>
             <button className="g-x" aria-label="질문 창 닫기" onClick={closeChat}>✕</button>
             <ChatPanel conversation={chat} sessionCode={session.sessionCode} anonymousStudentCode={session.anonymousStudentCode} recordId={run ? session.recordId : null}
               stepId={chatStepId} taskId={chatTaskId(task, run)} difficultyMode={run?.difficultyMode ?? mode} initialOpen />
@@ -644,7 +670,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
         )}
 
         {nodding && (
-          <div className="g-dialog" role="dialog" aria-label="교관 검사 결과">
+          <div className="g-dialog" role="dialog" aria-label="교관 검사 결과" ref={nodKeys}>
             <button ref={nodBtnRef} className="g-bubble g-nod" onClick={finishNow} aria-label="교관 대사 — 눌러서 결과 보기">
               <span className="g-name">교관</span>
               <span className="g-say">{NOD_LINE}</span>
@@ -662,7 +688,7 @@ export function LabScreen({ sound, soundOn, onSoundChange, repo, noRecord = fals
 
         {codexOpen && <CodexWindow equipment={layout.equipment} collected={codex} note={codexNote} onClose={closeCodex} />}
         {avatarEdit && (
-          <div className="av-overlay warm" role="dialog" aria-modal="true" aria-label="캐릭터 다시 꾸미기">
+          <div className="av-overlay warm" role="dialog" aria-modal="true" aria-label="캐릭터 다시 꾸미기" ref={avatarKeys}>
             <AvatarScreen initial={profile} editing saveNote={noRecord ? '기록 없이 하기라서 캐릭터도 저장하지 않아요.' : '이 기기에만 저장되고 연구 기록이나 서버로 보내지 않아요.'}
               onDone={(p) => { onProfileChange?.(p); setAvatarEdit(false) }} onCancel={() => setAvatarEdit(false)} />
           </div>

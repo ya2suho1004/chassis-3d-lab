@@ -54,14 +54,17 @@ export function withDriver<T extends object>(real: T): T {
     useMemo: (f: unknown, d: unknown) => (active ? memo(f, d, true) : r.useMemo!(f, d)),
     useCallback: (f: unknown, d: unknown) => (active ? memo(f, d, false) : r.useCallback!(f, d)),
     useEffect: (f: unknown, d: unknown) => (active ? effect(f, d) : r.useEffect!(f, d)),
+    useLayoutEffect: (f: unknown, d: unknown) => (active ? effect(f, d) : r.useLayoutEffect!(f, d)),
   }
 }
 
-/** 화면 함수를 붙인다. tree()는 바뀐 상태로 다시 부른 결과(요소 나무)를 준다 */
-export function mount<P>(screen: (props: P) => unknown, props: P): { tree: () => ReactElement } {
+/** 화면 함수를 붙인다. tree()는 바뀐 상태로 다시 부른 결과(요소 나무)를 준다. update()는 부모가 새 속성을 준 것과 같다 */
+export function mount<P>(screen: (props: P) => unknown, first: P): { tree: () => ReactElement; update: (next: P) => void } {
+  let props = first
   const inst: Instance = { cells: [], i: 0, effects: [], dirty: true }
   let out: unknown = null
   return {
+    update: (next) => { props = next; inst.dirty = true },
     tree: () => {
       for (let n = 0; inst.dirty; n++) {
         if (n > 50) throw new Error('시험 도우미: 화면이 끝없이 다시 그려짐')

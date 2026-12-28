@@ -30,7 +30,7 @@ describe('머리 위 닉네임 — 연결', () => {
   })
   test('Walker는 캐릭터를 숨길 때 이름표도 그리지 않는다(drei Html은 부모 visible을 따르지 않음)', () => {
     expect(scene).toContain('const shown = studentShown(frozen, view)')
-    expect(scene).toContain('<group visible={shown}><Avatar pos={pos} heading={heading} moving={walking} speed={speed} oneShot={oneShot} ppe={ppe} look={look} name={shown ? name : undefined} /></group>')
+    expect(scene).toContain('<group visible={shown}><Avatar place={place} heading={heading} moving={walking} speed={speed} oneShot={oneShot} ppe={ppe} look={look} name={shown ? name : undefined} /></group>')
   })
   test('실습장 화면은 게임·기본 화면 모두 닉네임을 넘긴다', () => {
     const lab = read('src/screens/LabScreen.tsx')
