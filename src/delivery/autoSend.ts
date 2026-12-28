@@ -28,6 +28,7 @@ export const MIN_WAKE_MS = BACKOFF_BASE_MS
 
 /**
  * 다음에 자동 전송을 부를 때까지(ms). 수업용 대기 기록 가운데 가장 이른 재시도 시각(지났으면 30초).
+ * 보내는 중(uploading)으로 남은 기록도 최대 간격으로 센다(결과를 저장하지 못했거나 창이 닫힘).
  * 재시도 시각이 비었어도 자동으로 다시 보낼 기록(시도한 적 있고, 다시 보내도 소용없는 사유가 아닌 것 — 교사 전송으로 상한에 닿은 경우)은 최대 간격(10분)으로 센다.
  * 걸 것이 없으면 null
  */
@@ -39,7 +40,7 @@ export function nextWakeDelay(records: StoredRecord[], nowMs: number): number | 
     if (env.uploadStatus === 'acknowledged' || env.uploadStatus === 'rejected' || env.uploadStatus === 'conflict') continue
     if (noAutoRetry(env)) continue
     if (!env.nextRetryAt) {
-      if (env.uploadAttemptCount > 0) earliest = Math.min(earliest, nowMs + BACKOFF_MAX_MS)
+      if (env.uploadAttemptCount > 0 || env.uploadStatus === 'uploading') earliest = Math.min(earliest, nowMs + BACKOFF_MAX_MS)
       continue
     }
     const t = Date.parse(env.nextRetryAt)
@@ -62,15 +63,16 @@ export function createAutoSender(repo: Repository, deps: () => SubmitDeps | null
   let timer: unknown = null
   let disposed = false
   const clearTimer = () => { if (timer !== null) { timers.clear(timer); timer = null } }
+  const wakeIn = (delay: number | null) => { if (delay !== null && !disposed) { clearTimer(); timer = timers.set(() => { timer = null; void sender.run() }, delay) } }
   /** saveFailed: 이번 차례에 결과 저장이 실패했음 — 기록이 지난 재시도 시각으로 남아 있으니 최대 간격으로 건다(실제 요청을 짧게 되풀이하지 않게) */
   const schedule = async (d: SubmitDeps, saveFailed = false) => {
     clearTimer()
     if (disposed || (d.online && !d.online())) return
     try {
       const wake = nextWakeDelay(await repo.listOutbox(), timers.now())
-      const delay = wake !== null && saveFailed ? Math.max(wake, BACKOFF_MAX_MS) : wake
-      if (delay !== null && !disposed) { clearTimer(); timer = timers.set(() => { timer = null; void sender.run() }, delay) }
-    } catch { /* 다음 부름(앱 열기·online·확정) 때 다시 건다 */ }
+      // 처음 보낸 기록은 결과를 저장하지 못하면 시도 횟수·재시도 시각이 비어 있다. 그래도 최대 간격으로 건다(3자 검토 나-7)
+      wakeIn(saveFailed ? Math.max(wake ?? 0, BACKOFF_MAX_MS) : wake)
+    } catch { wakeIn(BACKOFF_MAX_MS) /* 저장소를 읽지 못함: 앱 열기·online·확정을 기다리지 않고 10분 뒤 다시 본다 */ }
   }
   const sender: AutoSender = {
     run(o = {}) {

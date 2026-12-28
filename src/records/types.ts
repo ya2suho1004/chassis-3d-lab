@@ -13,3 +13,10 @@ export interface DeliveryEnvelope {
   lastErrorCode: string | null
   nextRetryAt: string | null
 }
+
+/** 이미 접수된 기록의 전송 상태를 되돌리려 할 때의 오류 코드(updateEnvelope) */
+export const ALREADY_ACKNOWLEDGED = 'ALREADY_ACKNOWLEDGED'
+/** 접수된 기록을 다른 전송 상태로 되돌리는 변경인가(3자 검토 나-8). 서버가 접수했다는 사실은 뒤집히지 않는다 */
+export function undoesAck(cur: DeliveryEnvelope, patch: Partial<DeliveryEnvelope>): boolean {
+  return cur.uploadStatus === 'acknowledged' && patch.uploadStatus !== undefined && patch.uploadStatus !== 'acknowledged'
+}
