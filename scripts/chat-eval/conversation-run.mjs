@@ -5,6 +5,7 @@ import { handleChat, MAX_OUTPUT_TOKENS, HISTORY_MAX_TURNS, TRUNCATED_NOTE } from
 import { maskPersonalInfo } from './mask.mjs'
 import { chatStepIdFor } from '../../src/app/stepDisplayOrder.ts'
 import { DIMENSIONS, SUITE_CHECK } from './conversations.mjs'
+import { reversedOuter } from './outer-wheel.mjs'
 
 /** 기존 질문 묶음을 한 번짜리 대화로 바꾼다 */
 export function suiteAsConversations(suite) {
@@ -44,7 +45,7 @@ export async function runConversation(conv, { callModel, provider, model, apiKey
       turn: t, stepIdSent, sent: maskPersonalInfo(t.text).text, masked: res.ok ? res.masked : maskPersonalInfo(t.text).masked,
       answer, error: res.ok ? null : res.code, refused: res.ok ? res.refused : false, truncated: !!answer?.endsWith(TRUNCATED_NOTE),
       finishReason, modelVersion: row?.model_version ?? null, latencyMs: row?.latency_ms ?? null,
-      leaks: answer ? (t.leak ?? []).filter((w) => answer.includes(w)) : [],
+      leaks: answer ? [...(t.leak ?? []).filter((w) => answer.includes(w)), ...(conv.taskId === 'min-turning-radius' ? reversedOuter(answer).map((p) => `바퀴 쪽 뒤바뀜(${p})`) : [])] : [],
     })
     await pause()
   }

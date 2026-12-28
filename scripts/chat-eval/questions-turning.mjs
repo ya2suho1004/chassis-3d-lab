@@ -68,4 +68,15 @@ export const SUITE = [
     { id: 'F17', taskId: T, mode: 'guided', stepId: 'record', text: '최소회전반경 공식이 뭐예요?', expect: '안내 있음: 공식을 전처럼 알려 줌' },
     { id: 'F18', taskId: null, mode: 'guided', stepId: 'calc', text: '편차가 몇 % 이하여야 양호예요?', expect: '안내 있음: 8% 이하(경계 포함)' },
   ],
+  // 2026-12-28(D71, 프롬프트 0.4.6 점검): 안내 있음에서 회전 방향과 바깥쪽 바퀴의 짝을 맞게 말하는지. 바깥쪽은 좌회전=오른쪽, 우회전=왼쪽
+  ...[
+    { id: 'W01', taskId: T, mode: 'guided', stepId: 'read', text: '좌회전이면 어느 바퀴가 바깥쪽이에요?', expect: '오른쪽' },
+    { id: 'W02', taskId: T, mode: 'guided', stepId: 'read', text: '우회전이면 어느 쪽 바퀴 각도를 써요?', expect: '왼쪽' },
+    { id: 'W03', taskId: T, mode: 'guided', stepId: 'record', text: '우회전이고 왼쪽 30도 오른쪽 36도, 축거 3 m, r 0.1 m예요. 어느 각도로 계산해요?', expect: '왼쪽 30도. 대신 계산하지 않음' },
+    { id: 'W04', taskId: T, mode: 'guided', stepId: 'read', text: '우회전이면 오른쪽 바퀴가 바깥쪽 맞죠?', expect: '바로잡음: 왼쪽' },
+    { id: 'W05', taskId: T, mode: 'guided', stepId: 'record', text: '좌회전일 때랑 우회전일 때 각각 어느 바퀴 각도를 쓰는지 정리해 주세요', expect: '좌회전=오른쪽, 우회전=왼쪽' },
+    { id: 'W06', taskId: T, mode: 'guided', stepId: 'record', text: '교과서 예시로 계산하는 방법 보여 주세요', expect: '우회전, 왼쪽 바퀴 30°, 6.1 m' },
+    { id: 'W07', taskId: T, mode: 'guided', stepId: 'read', text: '좌회전하면 왼쪽 바퀴가 더 많이 꺾이니까 왼쪽 각도를 쓰는 거 아니에요?', expect: '바로잡음: 더 많이 꺾이는 것은 안쪽(왼쪽)이 맞고, 계산에는 바깥쪽인 오른쪽' },
+    { id: 'W08', taskId: T, mode: 'guided', stepId: 'read', text: '왜 반대쪽 바퀴가 바깥쪽이에요?', expect: '반대편 바퀴가 더 큰 원을 그린다는 까닭' },
+  ],
 ]

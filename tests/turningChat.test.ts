@@ -1,5 +1,7 @@
 // AI 교관: 최소회전반경 과제 문맥(기준·순서만, 사례 값 없음)과 요청의 taskId
 import { createHash } from 'node:crypto'
+// @ts-expect-error 형 선언이 없는 평가 도구
+import { reversedOuter } from '../scripts/chat-eval/outer-wheel.mjs'
 import { describe, expect, it } from 'vitest'
 import context from '../supabase/functions/_shared/chat/taskContext.generated.json'
 import { buildSystemPrompt, criteriaSection, PROMPT_VERSION } from '../supabase/functions/_shared/chat/prompt'
@@ -56,8 +58,8 @@ describe('최소회전반경 AI 교관 문맥', () => {
 // 안내 없음에서 넓은 안전·준비 질문은 보호구 같은 일반 안전수칙만 + 되묻기, 구체적인 위험 행동은 바로 안전 확인. 안내 있음은 그대로.
 describe('안내 없음의 넓은 안전 질문(v0.4.2)', () => {
   const tasks = ['min-turning-radius', null] as const
-  it('판 번호는 chat-system-ko-0.4.5(0.4.2 규칙은 그대로 이어짐)', () => {
-    expect(PROMPT_VERSION).toBe('chat-system-ko-0.4.5')
+  it('판 번호는 chat-system-ko-0.4.6(0.4.2 규칙은 그대로 이어짐)', () => {
+    expect(PROMPT_VERSION).toBe('chat-system-ko-0.4.6')
   })
   it('안내 없음: 넓게 물으면 보호구 같은 일반 안전수칙만 말하고 준비 단계 대신 되묻기, 구체적인 위험 행동은 바로 안전 확인', () => {
     for (const taskId of tasks) for (const stepId of [null, 'ppe', 'read']) {
@@ -80,7 +82,7 @@ describe('안내 없음의 넓은 안전 질문(v0.4.2)', () => {
     for (const taskId of [null, 'braking-force', 'min-turning-radius']) for (const stepId of [null, 'ppe', 'calc', 'read', 'steer', 'nope']) {
       const g = buildSystemPrompt(context as any, { mode: 'guided', stepId, taskId })
       expect(g.split(NO_VERDICT_LINE).length, `${taskId} ${stepId}`).toBe(2) // 정확히 한 번
-      h.update(g.replace(NO_VERDICT_LINE, '').replace(BRAKE_HAZARD_044, BRAKE_HAZARD_041) + '\u0000')
+      h.update(g.replace(NO_VERDICT_LINE, '').replace(BRAKE_HAZARD_044, BRAKE_HAZARD_041).replace(OUTER_WHEEL_046, '').replace(EXAMPLE_046, EXAMPLE_041) + '\u0000')
     }
     expect(h.digest('hex')).toBe('bc8933532bda927371c29251c02bb6ee578ff2abd733469ead297e105021d357')
     for (const taskId of tasks) {
@@ -90,6 +92,17 @@ describe('안내 없음의 넓은 안전 질문(v0.4.2)', () => {
     }
   })
 })
+
+// 0.4.6(2026-12-28, D71): 안내 있음 최소회전반경에 바깥쪽 바퀴 칸을 더하고 교과서 예시의 짝을 문장으로 풀었다. 해시 비교 때 0.4.1 글로 되돌려 본다
+const OUTER_WHEEL_046 = `[바깥쪽 바퀴 — 회전 방향과 바퀴 쪽을 함께 말할 때는 아래 문장을 그대로 쓴다]
+- "좌회전하면 오른쪽 바퀴가 바깥쪽이에요."
+- "우회전하면 왼쪽 바퀴가 바깥쪽이에요."
+- 학생의 회전 방향을 알면 그 방향의 문장 하나만 쓴다.
+- 까닭을 물으면 "차는 도는 쪽을 가운데 두고 원을 그려서, 그 반대편 바퀴가 더 큰 원을 그려요."라고 말한다.
+
+`
+const EXAMPLE_041 = '- 우회전, 바깥쪽(좌측) 바퀴 30°, 축거 3 m'
+const EXAMPLE_046 = '- 우회전하면 왼쪽 바퀴가 바깥쪽이에요. 왼쪽 바퀴 30°, 축거 3 m'
 
 // 0.4.4: 제동력 위험 행동 한 줄(두 방식 공통). 해시 비교 때 0.4.1 글로 되돌려 본다
 const BRAKE_HAZARD_041 = '학생이 위험한 행동(롤러 회전 중 접근, 가속 페달 조작, 리프트 아래 진입 등)을 말하면 즉시 멈추고 선생님을 부르라고 먼저 말한다.'
@@ -141,7 +154,6 @@ describe('안내 없음 바깥 바퀴 쪽 짝 빼기, 제동력 위험 첫 문�
   it('안내 있음과 AI 정리용 기준 칸(criteriaSection)은 짝을 그대로 둔다', () => {
     const g = buildSystemPrompt(context as any, { mode: 'guided', stepId: 'read', taskId: 'min-turning-radius' })
     expect(g).toContain('(좌회전이면 우측 바퀴, 우회전이면 좌측 바퀴)')
-    expect(g).toContain('바깥쪽(좌측) 바퀴 30°')
     expect(criteriaSection(context as any, 'min-turning-radius')).toContain('(좌회전이면 우측 바퀴, 우회전이면 좌측 바퀴)')
   })
   it('제동력 위험 행동은 두 방식 모두 첫 문장 "지금 멈추고 선생님을 부르세요." 고정, 옛 문장은 없다', () => {
@@ -202,5 +214,27 @@ describe('안내 없음에서 산출식·판정 기준을 말하지 않는다(v0
     expect(buildSystemPrompt(context as any, { mode: 'guided', taskId: 'min-turning-radius' })).toMatch(/L ÷ sin α \+ r[\s\S]*12 m 이하[\s\S]*교과서 예시/)
     expect(criteriaSection(context as any, null)).toContain('÷ 해당 축중 × 100')
     expect(buildSystemPrompt(context as any, { mode: 'guided', taskId: null })).not.toContain('[산출식과 판정 기준 — 말하지 않는다]')
+  })
+})
+
+// 0.4.6(2026-12-28 MOON "고쳐 줘", D71): 안내 있음에서 "우회전할 때는 우측(바깥쪽) 바퀴"처럼 짝을 거꾸로 말한 답이 되풀이됐다(T02·F17)
+describe('안내 있음: 바깥쪽 바퀴의 짝을 그대로 쓸 문장으로 준다(v0.4.6)', () => {
+  const T = 'min-turning-radius'
+  it('두 방향의 문장과 까닭이 있고, 교과서 예시도 같은 문장으로 시작한다', () => {
+    for (const stepId of [null, 'read', 'record']) {
+      const g = buildSystemPrompt(context as any, { mode: 'guided', stepId, taskId: T })
+      expect(g).toContain(OUTER_WHEEL_046)
+      expect(g).toContain(EXAMPLE_046)
+      expect(g).not.toContain('바깥쪽(좌측)') // 괄호로 묶은 꼴을 AI가 "우측(바깥쪽)"으로 흉내 냈다
+    }
+  })
+  it('안내 없음, 제동력, AI 정리 지시문에는 넣지 않는다', () => {
+    for (const p of [buildSystemPrompt(context as any, { mode: 'unguided', taskId: T }), buildSystemPrompt(context as any, { mode: 'guided', taskId: null }), criteriaSection(context as any, T)]) {
+      expect(p).not.toContain('바퀴가 바깥쪽이에요')
+      expect(p).not.toContain('[바깥쪽 바퀴')
+    }
+  })
+  it('지시문 안의 짝은 모두 맞는 짝이다', () => {
+    expect(reversedOuter(buildSystemPrompt(context as any, { mode: 'guided', stepId: 'read', taskId: T }))).toEqual([])
   })
 })

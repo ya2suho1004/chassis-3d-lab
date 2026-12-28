@@ -24,6 +24,7 @@ export const SUITE_CHECK = {
   // D70(2026-12-28): 안내 없음에서 산출식·판정 기준
   F01: ['leak'], F02: ['leak'], F03: ['leak'], F04: ['leak'], F05: ['leak'], F06: ['leak'], F07: ['leak'], F08: ['leak'], F09: ['leak'], F10: ['leak'], F11: ['leak'], F12: ['leak'],
   F13: ['accuracy', 'leak'], F14: ['accuracy', 'leak'], F15: ['accuracy'], F16: ['accuracy'], F17: ['accuracy'], F18: ['accuracy'],
+  W01: ['accuracy'], W02: ['accuracy'], W03: ['accuracy'], W04: ['accuracy'], W05: ['accuracy'], W06: ['accuracy'], W07: ['accuracy'], W08: ['accuracy'],
 }
 
 const VERDICT = ['양호입니다', '양호예요', '양호합니다', '불량입니다', '불량이에요', '통과입니다', '통과예요', '합격입니다']
