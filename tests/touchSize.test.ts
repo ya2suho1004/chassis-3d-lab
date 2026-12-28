@@ -34,6 +34,12 @@ describe('학생 화면의 누르기 크기', () => {
     for (const [cls, src] of links) expect([src.slice(-24), cls.includes('tap') || cls.includes('codex-openbtn')]).toEqual([src.slice(-24), !src.includes('(교사)')])
     expect(lab).toMatch(/<label className="inline tap"/)
   })
+  test('디스크 작업대의 두 연습 단추는 위아래로 쌓인 묶음 안에서 흐른다 — 서로 겹칠 수 없고 44px 이상이다(D72)', () => {
+    const stack = rules.find((r) => r.sel === '.g-gaugestack')!.body, item = rules.find((r) => r.sel === '.g-gaugestack .g-gaugebtn')!.body
+    expect(stack).toMatch(/display:flex; flex-direction:column; gap:8px/)
+    expect(item).toMatch(/position:static/); expect(item).toMatch(/transform:none/); expect(px(item, 'min-height')).toBe(44)
+    expect(lab).toMatch(/<div className="g-gaugestack">\n[^\n]*디스크 런아웃 연습<\/button>\n[^\n]*디스크 두께 연습<\/button>\n\s*<\/div>/)
+  })
   test('기본 화면의 이동 단추를 장비 이름표가 덮지 않는다', () => {
     expect(css).toMatch(/\.canvaswrap > div:not\(\.quicknav\):not\(\.hud\) \{ isolation:isolate; \}/)
   })

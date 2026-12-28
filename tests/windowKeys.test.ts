@@ -156,6 +156,7 @@ describe('창마다 연결(원본 글)', () => {
     ['discKeys', 'closeDisc', 'aria-label="연습 닫기" onClick={closeDisc}'],
     ['blKeys', 'closeBacklash', 'aria-label="연습 닫기" onClick={closeBacklash}'],
     ['rangeKeys', 'closeRange', 'endPlay.panel(closeRange, rangeKeys)'],
+    ['rangeKeys', 'closeRange', 'thickness.panel(closeRange, rangeKeys)'],
     ['drawerKeys', '() => setDrawerOpen(false)', 'aria-label="작업 목록 닫기" onClick={() => setDrawerOpen(false)}'],
     ['chatKeys', 'closeChat', 'aria-label="질문 창 닫기" onClick={closeChat}'],
     ['guideKeys', 'closeGuide', 'onClick={closeGuide}>알겠어요'],

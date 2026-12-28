@@ -2,6 +2,7 @@
 #   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python scripts/blender/build_disc_fixture.py -- <출력.glb> [미리보기.png] [HDRI]
 # 사진 11·29(바이스에 물린 너클·허브에 디스크, 옆에서 다이얼 게이지)의 일반적인 모양이다. 실측 아님, 상표·글자 없음.
 # 노드: DiscFixture(뿌리 = 작업대 윗면, 바이스 가운데) > Vise, Knuckle, Rotor(허브+디스크, 원점 = 허브 축, 지역 X축으로 돈다),
+#       PlateOut·PlateIn(Rotor 아래, 바깥·안쪽 마찰판. 두께 연습이 두 판을 X로 옮겨 디스크 두께를 바꾼다. 원점은 Rotor와 같다),
 #       MeasurePoint(디스크 바깥 면, 가장자리 안쪽 10 mm, 축 위쪽) — 다이얼 게이지 접촉점을 여기에 맞춘다.
 # Blender 좌표: Z 위, 허브 축 = X(디스크 바깥 면이 −X를 본다).
 import bpy, bmesh, math, os, sys
@@ -142,9 +143,9 @@ for i in range(4):
     a = 2 * math.pi * i / 4 + math.pi / 4
     y, z = 0.05 * math.cos(a), AXIS_Z + 0.05 * math.sin(a)
     studs.append(cyl('Stud', 0.0065, 0.05, (DISC_X - 0.045, y, z), axis='X', verts=16))
+plate_out = join([ring_x('DiscFace', DISC_R, DISC_IN, dx0, dx0 + plate)], 'PlateOut')   # 바깥 마찰판(측정 면)
+plate_in = join([ring_x('DiscFace', DISC_R, DISC_IN, dx1 - plate, dx1)], 'PlateIn')      # 안쪽 마찰판
 rotor = join([
-    ring_x('DiscFace', DISC_R, DISC_IN, dx0, dx0 + plate),                 # 바깥 마찰판(측정 면)
-    ring_x('DiscFace', DISC_R, DISC_IN, dx1 - plate, dx1),                 # 안쪽 마찰판
     cyl('HubRust', DISC_IN, 0.006, (DISC_X - 0.002, 0, AXIS_Z), axis='X', verts=64),      # 디스크 모자 옆면 이음
     cyl('HubRust', 0.075, 0.032, (DISC_X - 0.022, 0, AXIS_Z), axis='X', verts=64, bevel=0.003),   # 모자(허브 장착면)
     cyl('Black', 0.03, 0.034, (DISC_X - 0.022, 0, AXIS_Z), axis='X', verts=32),            # 가운데 구멍(어둡게)
@@ -152,9 +153,10 @@ rotor = join([
     cyl('Steel', 0.022, 0.03, (DISC_X - 0.045, 0, AXIS_Z), axis='X', verts=24),            # 허브 너트
 ] + vanes + studs, 'Rotor')
 # 원점을 허브 축으로(앱이 지역 X축으로 돌린다)
-off = Vector((0, 0, AXIS_Z)) - rotor.matrix_world.translation
-rotor.data.transform(__import__('mathutils').Matrix.Translation(-off))
-rotor.location = (0, 0, AXIS_Z)
+for o in (rotor, plate_out, plate_in):
+    off = Vector((0, 0, AXIS_Z)) - o.matrix_world.translation
+    o.data.transform(__import__('mathutils').Matrix.Translation(-off))
+    o.location = (0, 0, AXIS_Z)
 
 measure = bpy.data.objects.new('MeasurePoint', None); scene.collection.objects.link(measure)
 measure.location = (dx0, 0, AXIS_Z + DISC_R - MEASURE_IN)
@@ -163,6 +165,9 @@ root = bpy.data.objects.new('DiscFixture', None); scene.collection.objects.link(
 bpy.context.view_layer.update()
 for o in (vise, knuckle, rotor, measure):
     w = o.matrix_world.copy(); o.parent = root; o.matrix_world = w
+bpy.context.view_layer.update()
+for o in (plate_out, plate_in):
+    w = o.matrix_world.copy(); o.parent = rotor; o.matrix_world = w
 
 tris = 0
 for o in scene.objects:
@@ -171,6 +176,14 @@ for o in scene.objects:
 print('TRIS', tris)
 bpy.context.view_layer.update()
 print('MEASURE %.4f %.4f %.4f' % tuple(measure.matrix_world.translation))
+# 내보내기는 점의 자리를 12비트로 줄여 마찰면이 0.06 mm까지 울퉁불퉁해진다. 두께 연습의 마이크로미터가 닿는 면이라 자리만 17비트로 올린다(build_tone_wheel.py와 같다)
+from io_scene_gltf2.io.exp import meshopt as gltf_meshopt
+encode_default = gltf_meshopt.MeshoptEncoder.encode_attribute
+def encode_precise(name, *rest):
+    assert hasattr(gltf_meshopt, 'EXP_FILTER_BITS'), '이 Blender에서는 정밀도를 정하는 이름이 다르다'
+    gltf_meshopt.EXP_FILTER_BITS = 17 if name == 'POSITION' else 12
+    return encode_default(name, *rest)
+gltf_meshopt.MeshoptEncoder.encode_attribute = staticmethod(encode_precise)
 bpy.ops.object.select_all(action='DESELECT')
 for o in scene.objects: o.select_set(True)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_apply=True, export_yup=True,

@@ -33,6 +33,7 @@ export const HUD_EXCLUDED: Readonly<Record<string, string>> = {
   '.g-chat': 'AI 질문 창. 화면을 덮는 창이다',
   '.g-dialog': '교관 대화. 화면 전체를 덮는다',
   '.g-guide': '처음 한 번 뜨는 조작 안내 창',
+  '.g-gaugestack': '가운데 버튼 둘을 쌓는 묶음. 안의 단추를 하나씩 가운데 버튼으로 잰다',
   '.g-loading': '처음 불러오는 동안의 화면',
   '.g-loading .ia': '불러오기 화면의 배경 그림',
   '.g-note': '잠깐 떴다 사라지는 품질 안내',
