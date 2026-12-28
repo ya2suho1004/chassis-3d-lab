@@ -18,6 +18,8 @@ import { Surroundings } from './Surroundings'
 import type { PanelReadout } from './panelReadout'
 import { ACTION_SECONDS, type AvatarAction } from './avatarActions'
 import { K3Model, PrideModel, fitsK3, fitsPride } from './models/ParkedCarsModel'
+import { SeeThroughCar, type SeeState } from './SeeThroughCar'
+import { SEE_THROUGH_IDS } from './seeThrough'
 import { frontWheelWorld, STRAIGHT, type TurningRig } from './turningRig'
 import { TireChangerModel, WheelBalancerModel, fitsTireChanger, fitsWheelBalancer } from './models/ShopMachinesModel'
 import { DiscCamera, DiscRunoutRig, gaugeFaceInRig, type DiscCase, type DiscControl } from './DiscRunout'
@@ -283,13 +285,14 @@ function Marker({ y }: { y: number }) {
   return <Html position={[0, y, 0]} center style={{ pointerEvents: 'none' }}><div className="label3d marker" aria-hidden>◆</div></Html>
 }
 
-function Equipment({ e, m, facing, selected, highlight, label, onTap, lowSpec, raised, glow, readout, disc, thick = null, backlash, endPlay = null, tone = null, steer = null }: { e: SceneEquipment; m: Mats; facing: number | null; selected: boolean; highlight: boolean; label: LabelKind; onTap: () => void; lowSpec: boolean; raised: boolean; glow: boolean; readout: PanelReadout | null; disc: DiscPractice | null; thick?: ThicknessPractice | null; backlash: BacklashPractice | null; endPlay?: EndPlayPractice | null; tone?: TonePractice | null; steer?: TurningRig | null }) {
+function Equipment({ e, m, facing, selected, highlight, label, onTap, lowSpec, raised, glow, readout, disc, thick = null, backlash, endPlay = null, tone = null, steer = null, see }: { e: SceneEquipment; m: Mats; facing: number | null; selected: boolean; highlight: boolean; label: LabelKind; onTap: () => void; lowSpec: boolean; raised: boolean; glow: boolean; readout: PanelReadout | null; disc: DiscPractice | null; thick?: ThicknessPractice | null; backlash: BacklashPractice | null; endPlay?: EndPlayPractice | null; tone?: TonePractice | null; steer?: TurningRig | null; see: SeeState }) {
   const f = footprintOf(e)
   const w = f.xMax - f.xMin
   const d = f.zMax - f.zMin
+  const model = <EquipmentModel e={e} m={m} facing={facing} lowSpec={lowSpec} raised={raised} readout={readout} disc={disc} thick={thick} backlash={backlash} endPlay={endPlay} tone={tone} steer={steer} />
   return (
     <group position={[e.x, 0, e.z]} onClick={(ev: ThreeEvent<MouseEvent>) => { if (ev.delta < TAP_MAX_PX) { ev.stopPropagation(); onTap() } }}>
-      <EquipmentModel e={e} m={m} facing={facing} lowSpec={lowSpec} raised={raised} readout={readout} disc={disc} thick={thick} backlash={backlash} endPlay={endPlay} tone={tone} steer={steer} />
+      {SEE_THROUGH_IDS.includes(e.id) ? <SeeThroughCar car={e} see={see}>{model}</SeeThroughCar> : model}
       {glow && <GlowFrame w={w} d={d} />}
       {selected && <FootprintFrame w={w} d={d} color="#ff9800" />}
       {label === 'label' && (
@@ -392,9 +395,10 @@ function LiftRig({ e, m, lowSpec, raised, car }: { e: SceneEquipment; m: Mats; l
 }
 
 /** 제동력 시험기 연출: 롤러 4개·리프트 판·시험 차량(진입/이탈·들림·뒷바퀴 회전). 단계 판정과 무관한 표시 전용 */
-function BrakeRig({ tester, vehicle, rig, m, selected, testerSelected, vehicleLabel, onTapVehicle, lowSpec }: { tester: SceneEquipment; vehicle: SceneEquipment; rig: BrakeRigState; m: Mats; selected: boolean; testerSelected: boolean; vehicleLabel: LabelKind; onTapVehicle: () => void; lowSpec: boolean }) {
+function BrakeRig({ tester, vehicle, rig, m, selected, testerSelected, vehicleLabel, onTapVehicle, lowSpec, see }: { tester: SceneEquipment; vehicle: SceneEquipment; rig: BrakeRigState; m: Mats; selected: boolean; testerSelected: boolean; vehicleLabel: LabelKind; onTapVehicle: () => void; lowSpec: boolean; see: SeeState }) {
   const theta = (vehicle.rotation * Math.PI) / 180
   // 대기 자리는 길찾기(withVehicleAt)와 같은 값을 쓴다
+  const parked = useMemo(() => withVehicleAt(see.layout, rig.vehicle).equipment.find((e) => e.id === vehicle.id) ?? vehicle, [see.layout, rig.vehicle, vehicle])
   const shift = outsideShift(vehicle), outside = Math.hypot(shift.x, shift.z), away = { x: shift.x / outside, z: shift.z / outside }
   const rearAxle = vehicle.d / 2 - 0.6
   const target = {
@@ -502,13 +506,13 @@ function BrakeRig({ tester, vehicle, rig, m, selected, testerSelected, vehicleLa
       </group>
       <group ref={carRef} position={[vehicle.x + away.x * target.dist, 0, vehicle.z + away.z * target.dist]}>
         <group rotation-y={theta}>
-          <group ref={stanceRef}>
+          <group ref={stanceRef}><SeeThroughCar car={parked} see={see}>
           {useModel ? (
             <ModelSlot fallback={codeCar}>
               <group onClick={tapVehicle}><TestCarModel highlight={selected} onWheels={onModelWheels} brakeLights={rig.braking} /></group>
             </ModelSlot>
           ) : codeCar}
-          </group>
+          </SeeThroughCar></group>
         </group>
         {vehicleLabel === 'label' && (
           <Html position={[0, vehicle.h + 0.35, 0]} center style={{ pointerEvents: 'none' }}>
@@ -944,6 +948,8 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
   const placed = useRef(false)
   if (!placed.current) { placed.current = true; posRef.current = start }
   const look = useRef({ yaw: 0, pitch: 0 })
+  /** 학생을 가리는 차를 비치게 할 때 보는 상태(D73) */
+  const see = useMemo((): SeeState => ({ layout, posRef, pose: rig.vehicle, view: viewMode, busy: camBusy }), [layout, posRef, rig.vehicle, viewMode, camBusy])
   const first = viewMode === 'first'
   const orbit = ORBIT_PRESET[first ? 'overview' : viewMode]
   /** 이름표 거리를 재는 자리: Walker가 마지막으로 알린 자리(걷는 동안 0.25초마다). 기본 화면은 시작점 그대로 */
@@ -1049,7 +1055,7 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
         )
       })}
       {layout.equipment.filter((e) => !(vehicle && tester && (e.id === vehicle.id || e.id === tester.id))).map((e) => (
-        <Equipment key={e.id} e={e} m={m} facing={facingOf(e)} lowSpec={lowSpec} raised={raisedLiftIds.includes(e.id)} glow={glowIds.includes(e.id)} readout={e.kind === 'panel' ? panelReadout : null} disc={e.id === DISC_BENCH_ID ? discPractice : null} thick={e.id === DISC_BENCH_ID ? thicknessPractice : null} backlash={e.id === BACKLASH_BENCH_ID ? backlashPractice : null} endPlay={e.id === END_PLAY_BENCH_ID ? endPlayPractice : null} tone={e.id === TONE_BENCH_ID ? tonePractice : null} steer={e.id === 'min-turning-radius-01' ? turning : null} selected={selectedId === e.id} highlight={highlightIds.includes(e.id)}
+        <Equipment key={e.id} e={e} m={m} see={see} facing={facingOf(e)} lowSpec={lowSpec} raised={raisedLiftIds.includes(e.id)} glow={glowIds.includes(e.id)} readout={e.kind === 'panel' ? panelReadout : null} disc={e.id === DISC_BENCH_ID ? discPractice : null} thick={e.id === DISC_BENCH_ID ? thicknessPractice : null} backlash={e.id === BACKLASH_BENCH_ID ? backlashPractice : null} endPlay={e.id === END_PLAY_BENCH_ID ? endPlayPractice : null} tone={e.id === TONE_BENCH_ID ? tonePractice : null} steer={e.id === 'min-turning-radius-01' ? turning : null} selected={selectedId === e.id} highlight={highlightIds.includes(e.id)}
           label={discOpen || blOpen || epOpen || toneOpen || thickOpen || ttOpen ? null : labelFor(e)} onTap={() => onSelectEquipment(e.id)} />
       ))}
       {tester && (
@@ -1065,7 +1071,7 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
       {tester && (glowIds.includes(tester.id) || (vehicle && glowIds.includes(vehicle.id))) && (
         <group position={[tester.x, 0, tester.z]}><GlowFrame w={footprintOf(tester).xMax - footprintOf(tester).xMin} d={footprintOf(tester).zMax - footprintOf(tester).zMin} /></group>
       )}
-      {tester && vehicle && <BrakeRig tester={tester} vehicle={vehicle} rig={rig} m={m} lowSpec={lowSpec} selected={selectedId === vehicle.id} testerSelected={selectedId === tester.id}
+      {tester && vehicle && <BrakeRig tester={tester} vehicle={vehicle} rig={rig} m={m} see={see} lowSpec={lowSpec} selected={selectedId === vehicle.id} testerSelected={selectedId === tester.id}
         vehicleLabel={labelFor(vehicle)} onTapVehicle={() => onSelectEquipment(vehicle.id)} />}
       {goal && <GoalBeacon x={goal.x} z={goal.z} w={goal.w} d={goal.d} h={goal.h} hidden={camBusy} arrow={goalArrow} track={arrowTrack} />}
       {/* NPC 교관: 남색 작업복 + 형광 조끼 */}
