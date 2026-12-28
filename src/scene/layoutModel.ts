@@ -25,6 +25,8 @@ export interface SceneEquipment {
   accessPoint: Pt | null
   /** 이 장비만 근접 반경을 더 좁힌다(m). 없으면 NEAR_RADIUS */
   accessRadius?: number
+  /** 이 자리에 섰을 때 차가 학생을 가리면 카메라가 볼 수평 방향(남쪽 진입). 없으면 돌리지 않는다 */
+  standLook?: Pt
   info: string
 }
 export interface ScenePillar { id: string; x: number; z: number; size: number; basis: Basis }
@@ -130,14 +132,16 @@ export function vehiclePlacement(layout: SceneLayout, dir: 'north' | 'south' | n
 /**
  * 남쪽 진입에서 시험기·조작부를 조작하는 자리: 조작부에서 남쪽으로 1 m, 동쪽 벽 옆(지금 배치로 17.8, 10.25).
  * 남쪽에서 들어온 차가 시험기 남쪽의 원래 설 자리를 덮어서 옮긴다. 반경은 차가 지나가도 거울(차 가운데에서 0.92 m)이 학생(반 폭 0.31 m)과 닿지 않는 만큼만 둔다.
+
+ * look: 롤러에 오른 차가 서쪽에서 보던 시점을 가리므로 학생 뒤(남쪽)에서 북쪽을 본다. 드나드는 차와 동쪽 벽 사이로 카메라가 들어가는 방향이다(D68).
  */
-export const SOUTH_STAND = { dx: 0.1, dz: 1.0, radius: 0.4 } as const
+export const SOUTH_STAND = { dx: 0.1, dz: 1.0, radius: 0.4, look: { x: 0.1, z: -1 } } as const
 
 /** 세션의 차량 진입 방향에 맞춘 배치(U6): 시험 차량 자리, 남쪽이면 시험기·조작부의 설 자리도. 미설정이면 북쪽 가정 + 이름표에 표시. 배치 자료는 바꾸지 않는다 */
 export function layoutForEntry(base: SceneLayout, dir: 'north' | 'south' | null): SceneLayout {
   const v = vehiclePlacement(base, dir)
   const panel = base.equipment.find((e) => e.id === 'brake-control-panel-01')
-  const stand = dir === 'south' && panel ? { accessPoint: { x: panel.x + SOUTH_STAND.dx, z: panel.z + SOUTH_STAND.dz }, accessRadius: SOUTH_STAND.radius } : null
+  const stand = dir === 'south' && panel ? { accessPoint: { x: panel.x + SOUTH_STAND.dx, z: panel.z + SOUTH_STAND.dz }, accessRadius: SOUTH_STAND.radius, standLook: SOUTH_STAND.look } : null
   return {
     ...base,
     equipment: base.equipment.map((e) => {
