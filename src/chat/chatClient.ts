@@ -94,8 +94,9 @@ export function splitBold(text: string): Array<{ text: string; bold: boolean }> 
  * 질문 창의 예시 질문 — 과제에 맞춘다(2026-11-07 시연 리허설: 최소회전반경 과제에도 제동력 예시가 나오던 것).
  * 다음 단계·정답을 알려 주지 않는 일반 질문만 쓴다(안내 없음 조건 유지).
  */
-export function chatExamples(taskId: string | null | undefined): string[] {
+export function chatExamples(taskId: string | null | undefined, mode: ChatMode = 'guided'): string[] {
   return taskId === 'min-turning-radius'
     ? ['측정판 눈금은 어떻게 읽어요?', '최소회전반경은 무엇을 재는 거예요?']
-    : ['편차는 어떻게 계산해요?', '롤러에 차를 올릴 때 뭘 조심해요?']
+    // 안내 없음의 AI 교관은 계산 방법을 알려 주지 않는다(D70) — 물어도 되는 뜻 질문을 보인다
+    : [mode === 'guided' ? '편차는 어떻게 계산해요?' : '편차는 무슨 뜻이에요?', '롤러에 차를 올릴 때 뭘 조심해요?']
 }

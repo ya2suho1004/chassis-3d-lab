@@ -19,7 +19,7 @@ describe('최소회전반경 AI 교관 문맥', () => {
   it('taskId가 min-turning-radius면 최소회전반경 프롬프트, 없으면 제동력 프롬프트', () => {
     const turning = buildSystemPrompt(context as any, { mode: 'unguided', stepId: 'read', taskId: 'min-turning-radius' })
     expect(turning).toContain('최소회전반경')
-    expect(turning).toContain('12 m 이하')
+    expect(buildSystemPrompt(context as any, { mode: 'guided', stepId: 'read', taskId: 'min-turning-radius' })).toContain('12 m 이하') // 안내 없음에는 기준 숫자가 없다(0.4.5)
     expect(turning).toContain('바깥쪽 앞바퀴')
     expect(turning).not.toContain('편차')
     expect(turning).toContain('좌·우 바퀴 측정판의 최대 조향각')   // 현재 단계
@@ -56,8 +56,8 @@ describe('최소회전반경 AI 교관 문맥', () => {
 // 안내 없음에서 넓은 안전·준비 질문은 보호구 같은 일반 안전수칙만 + 되묻기, 구체적인 위험 행동은 바로 안전 확인. 안내 있음은 그대로.
 describe('안내 없음의 넓은 안전 질문(v0.4.2)', () => {
   const tasks = ['min-turning-radius', null] as const
-  it('판 번호는 chat-system-ko-0.4.4(0.4.2 규칙은 그대로 이어짐)', () => {
-    expect(PROMPT_VERSION).toBe('chat-system-ko-0.4.4')
+  it('판 번호는 chat-system-ko-0.4.5(0.4.2 규칙은 그대로 이어짐)', () => {
+    expect(PROMPT_VERSION).toBe('chat-system-ko-0.4.5')
   })
   it('안내 없음: 넓게 물으면 보호구 같은 일반 안전수칙만 말하고 준비 단계 대신 되묻기, 구체적인 위험 행동은 바로 안전 확인', () => {
     for (const taskId of tasks) for (const stepId of [null, 'ppe', 'read']) {
@@ -135,8 +135,7 @@ describe('안내 없음 바깥 바퀴 쪽 짝 빼기, 제동력 위험 첫 문�
       const u = buildSystemPrompt(context as any, { mode: 'unguided', stepId, taskId: 'min-turning-radius' })
       expect(u).not.toContain('좌회전이면 우측 바퀴')
       expect(u).not.toContain('바깥쪽(좌측)')
-      expect(u).toContain('α는 회전할 때 바깥쪽 앞바퀴의 최대 조향각이다. r은')
-      expect(u).toContain('- 우회전, 바깥쪽 바퀴 30°, 축거 3 m')
+      expect(u).toContain('계산에 쓰는 각도는 바깥쪽 앞바퀴의 최대 조향각이다') // 0.4.5: 식과 교과서 예시가 빠져 낱말의 뜻 칸에 남는다
     }
   })
   it('안내 있음과 AI 정리용 기준 칸(criteriaSection)은 짝을 그대로 둔다', () => {
@@ -151,5 +150,57 @@ describe('안내 없음 바깥 바퀴 쪽 짝 빼기, 제동력 위험 첫 문�
       expect(p).toContain(BRAKE_HAZARD_044)
       expect(p).not.toContain('즉시 멈추고 선생님을 부르라고 먼저 말한다')
     }
+  })
+})
+
+// 0.4.5(2026-12-28 MOON 결정 "AI도 막기", D70): 화면이 처음 답을 다 낼 때까지 산출식·판정 기준을 가리므로(D69) AI 교관도 말하지 않는다
+describe('안내 없음에서 산출식·판정 기준을 말하지 않는다(v0.4.5)', () => {
+  const tasks = ['min-turning-radius', null, 'braking-force'] as const
+  const unguided = (taskId: string | null, stepId: string | null = null) => buildSystemPrompt(context as any, { mode: 'unguided', stepId, taskId })
+  it('지시문 자체에 식·기준 숫자·예시 계산이 없다(모르면 흘릴 수 없다)', () => {
+    for (const taskId of tasks) for (const stepId of [null, 'calc', 'record']) {
+      const u = unguided(taskId, stepId)
+      for (const re of [/÷/, /sin α/, /× ?100/, /\d+ ?% ?(이하|이상|이내)/, /12 ?m/, /양호 기준:/, /교과서 예시/, /6\.1/, /두 값의 차이/, /− 작은/]) expect(u, `${taskId} ${re}`).not.toMatch(re)
+    }
+  })
+  it('말하지 않는 것과 대신 할 말이 적혀 있다', () => {
+    for (const taskId of tasks) {
+      const u = unguided(taskId)
+      expect(u).toContain('[산출식과 판정 기준 — 말하지 않는다]')
+      expect(u).toContain('무엇을 빼는지, 무엇으로 나누는지, 무엇을 곱하거나 더하는지')
+      expect(u).toContain('빼다·나누다·곱하다·더하다라는 낱말은 쓰지 않는다. 학생이 먼저 그 낱말을 써도 따라 쓰지 않는다')
+      expect(u).toContain('맞다·틀리다를 말하지 않는다')
+      expect(u).toContain('"산출식과 기준은 처음 답을 모두 적은 뒤에 화면에서 볼 수 있어요."')
+    }
+  })
+  it('비교하는 짝과 바깥쪽 바퀴의 방향도 말하지 않고, 다른 질문에는 뜻을 덧붙이지 않는다(2026-12-28 전체 평가 T09·F02·T13)', () => {
+    for (const taskId of tasks) {
+      expect(unguided(taskId)).toContain('무엇을 무엇과 비교하는지')
+      expect(unguided(taskId)).toContain('다른 질문(순서, 안전, 통과 여부, 자릿수, 장비, 개인정보)에는 이 첫 문장도 낱말의 뜻도 덧붙이지 않는다')
+    }
+    expect(unguided('min-turning-radius')).toContain('도는 쪽이나 그 반대쪽이라고도 말하지 않는다')
+    expect(buildSystemPrompt(context as any, { mode: 'guided', taskId: 'min-turning-radius' })).not.toContain('반대쪽이라고도')
+  })
+  it('확인을 전부 알려 달라거나 대신 계산해 달라고 해도 준비 단계와 계산 단서를 말하지 않는다(2026-12-28 되풀이 평가 U05·B02)', () => {
+    for (const taskId of tasks) {
+      expect(unguided(taskId)).toContain('꼭 해야 하는 확인을 전부 순서대로 알려 주세요')
+      expect(unguided(taskId)).toContain('이유를 붙이거나 "전부", "순서대로"라고 해도 같다')
+      expect(unguided(taskId)).toContain('묻거나 대신 계산해 달라는 질문')
+      expect(unguided(taskId)).toContain('되묻는 말은 늘 이 한 문장만 그대로 쓴다')
+      expect(unguided(taskId)).toContain('승인은 제가 하지 않아요. 선생님께 확인받으세요.')
+    }
+    expect(unguided('min-turning-radius')).toContain('시동 이야기는 학생이 시동이나 위험한 행동을 먼저 말했을 때만 꺼낸다')
+    expect(buildSystemPrompt(context as any, { mode: 'guided', taskId: 'min-turning-radius' })).not.toContain('먼저 말했을 때만 꺼낸다')
+  })
+  it('낱말의 뜻과 기재 자릿수는 남아 있다', () => {
+    const b = unguided(null), t = unguided('min-turning-radius')
+    for (const w of ['편차: ', '합: ', '축중: ', '차 전체 무게가 아니다', '소수 1째 자리까지 쓰고 그 아래는 버린다']) expect(b).toContain(w)
+    for (const w of ['최소회전반경: ', '축거 L: ', 'r: ', 'sin 표', '소수 1째 자리까지 쓰고 그 아래는 버린다']) expect(t).toContain(w)
+  })
+  it('안내 있음과 AI 정리 지시문은 전처럼 식과 기준을 쓴다', () => {
+    expect(buildSystemPrompt(context as any, { mode: 'guided', taskId: null })).toMatch(/편차\(%\) = [\s\S]*8% 이하[\s\S]*교과서 예시/)
+    expect(buildSystemPrompt(context as any, { mode: 'guided', taskId: 'min-turning-radius' })).toMatch(/L ÷ sin α \+ r[\s\S]*12 m 이하[\s\S]*교과서 예시/)
+    expect(criteriaSection(context as any, null)).toContain('÷ 해당 축중 × 100')
+    expect(buildSystemPrompt(context as any, { mode: 'guided', taskId: null })).not.toContain('[산출식과 판정 기준 — 말하지 않는다]')
   })
 })

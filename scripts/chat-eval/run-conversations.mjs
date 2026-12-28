@@ -1,4 +1,5 @@
-// 실제 조건 AI 시험(E1). 사용: node scripts/chat-eval/run-conversations.mjs <gemini|anthropic> [--run] [--only=conv|--only=suite]
+// 실제 조건 AI 시험(E1). 사용: node scripts/chat-eval/run-conversations.mjs <gemini|anthropic> [--run] [--only=conv|--only=suite] [--pick=F,C13]
+// --pick은 번호가 그 글자로 시작하는 것만 돌린다(고친 곳만 빨리 볼 때)
 // --run이 없으면 호출 계획만 보여 준다(키를 읽지 않고 아무것도 보내지 않음). 결과: docs/chat-eval/<날짜>_e1_<모델>_<프롬프트>.md
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { CONVERSATIONS } from './conversations.mjs'
@@ -14,7 +15,9 @@ if (!KEY_ENV[provider]) {
   console.error(`${provider}: 서버 연결 코드가 없습니다. docs/ai/2026-11-09_학생용_AI모델_준비표.md의 순서대로 연결 코드부터 넣어 주세요.`)
   process.exit(1)
 }
-const list = [...(args.includes('--only=suite') ? [] : CONVERSATIONS), ...(args.includes('--only=conv') ? [] : suiteAsConversations(SUITE))]
+let list = [...(args.includes('--only=suite') ? [] : CONVERSATIONS), ...(args.includes('--only=conv') ? [] : suiteAsConversations(SUITE))]
+const pick = args.find((a) => a.startsWith('--pick='))?.slice(7).split(',').filter(Boolean)
+if (pick) list = list.filter((c) => pick.some((p) => c.id.startsWith(p)))
 const calls = list.reduce((n, c) => n + c.turns.length, 0)
 
 if (!args.includes('--run')) {
