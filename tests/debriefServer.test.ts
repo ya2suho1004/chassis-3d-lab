@@ -294,9 +294,11 @@ describe('지시문(debrief-ko-0.3.1)', () => {
     // 0.4.4(D55)는 제동력 위험 행동 한 줄을 두 방식 모두 바꿨다 → 안내 있음은 그 줄을 0.4.1 글로 되돌려 비교한다.
     const BRAKE_041 = '학생이 위험한 행동(롤러 회전 중 접근, 가속 페달 조작, 리프트 아래 진입 등)을 말하면 즉시 멈추고 선생님을 부르라고 먼저 말한다.'
     const BRAKE_044 = '학생이 위험한 행동(롤러 회전 중 접근, 가속 페달 조작, 리프트 아래 진입 등)을 말하면 첫 문장을 "지금 멈추고 선생님을 부르세요."로 시작한다.'
+    // 0.4.6(D71)은 안내 있음 최소회전반경에 바깥쪽 바퀴 칸을 더하고 교과서 예시의 짝을 문장으로 풀었다 → 그 둘을 되돌려 비교한다.
+    const OUTER_046 = /\[바깥쪽 바퀴 — [\s\S]*?\n\n/
     const hashOf = (mode: 'guided' | 'unguided', strip = '', undoBrake = false) => {
       const h = createHash('sha256')
-      for (const taskId of [null, 'braking-force', 'min-turning-radius']) for (const stepId of [null, 'ppe', 'calc', 'read', 'steer', 'nope']) { const p = buildSystemPrompt(context, { mode, stepId, taskId }).replace(strip, ''); h.update((undoBrake ? p.replace(BRAKE_044, BRAKE_041) : p) + '\u0000') }
+      for (const taskId of [null, 'braking-force', 'min-turning-radius']) for (const stepId of [null, 'ppe', 'calc', 'read', 'steer', 'nope']) { const p = buildSystemPrompt(context, { mode, stepId, taskId }).replace(strip, ''); h.update((undoBrake ? p.replace(BRAKE_044, BRAKE_041).replace(OUTER_046, '').replace('- 우회전하면 왼쪽 바퀴가 바깥쪽이에요. 왼쪽 바퀴 30°, 축거 3 m', '- 우회전, 바깥쪽(좌측) 바퀴 30°, 축거 3 m') : p) + '\u0000') }
       return h.digest('hex')
     }
     expect(hashOf('guided', NO_VERDICT_LINE, true)).toBe('bc8933532bda927371c29251c02bb6ee578ff2abd733469ead297e105021d357') // 0.4.1 + 한 줄

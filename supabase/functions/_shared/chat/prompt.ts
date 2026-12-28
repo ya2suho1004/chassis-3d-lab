@@ -9,7 +9,8 @@
 // v0.4.3(2026-12-10, MOON 결정 D55 "0.4.3 고친 뒤 반영"): 안내 없음은 stepId가 와도 [학생의 현재 단계]를 넣지 않음(앱 chatStepIdFor와 같게), 힌트 예시 교체·답 쪽/값/항목을 힌트에 넣지 않기, 최소회전반경 장비 조작 질문은 확인 낱말도 말하지 않기. 두 방식 공통으로 학생 값을 두고 판정하지 않는 한 줄(안내 있음은 이 한 줄만 바뀜). 0.4.2 3회 평가 U07·T09·T03
 // v0.4.4(2026-12-10, MOON 결정 D55 "0.4.3 반영 뒤 0.4.4"): 안내 없음 최소회전반경은 판정 기준·교과서 예시에서 회전 방향↔바깥 바퀴 쪽 짝(좌회전이면 우측…, 바깥쪽(좌측))을 뺀다(AI 정리 지시문의 기준 칸은 그대로). 제동력 위험 행동은 두 방식 모두 첫 문장 "지금 멈추고 선생님을 부르세요." 고정. 0.4.3 3회 평가 T09·B03·U11
 // v0.4.5(2026-12-28, MOON 결정 D70 "AI도 막기"): 안내 없음에서 산출식·판정 기준 숫자·예시 계산을 지시문에서 빼고, 물어도 말하지 않게 한다(화면도 처음 답을 다 낼 때까지 가린다, D69). 낱말의 뜻과 기재 자릿수만 남긴다. 안내 있음과 AI 정리 지시문은 그대로
-export const PROMPT_VERSION = 'chat-system-ko-0.4.5'
+// v0.4.6(2026-12-28, MOON "고쳐 줘", D71): 안내 있음 최소회전반경에서 회전 방향과 바깥쪽 바퀴의 짝을 거꾸로 말하는 일이 되풀이돼(T02·F17), 그대로 쓸 문장을 따로 주고 교과서 예시의 괄호 짝을 문장으로 풀었다. 안내 없음과 AI 정리 지시문은 그대로
+export const PROMPT_VERSION = 'chat-system-ko-0.4.6'
 
 export interface TaskContext {
   ruleset: { deviationMaxPercent: number; sumMinFrontPercent: number; sumMinRearPercent: number; decisionPrecision: { digits: number } }
@@ -91,6 +92,14 @@ ${mode === 'unguided' ? UNGUIDED_SAFETY_LINE : GUIDED_SAFETY_LINE}
 - 질문과 관계없는 안내(NPC 검사 받으라는 말 등)는 덧붙이지 않는다.`
 }
 
+// 안내 있음 최소회전반경에만 넣는다(v0.4.6). 틀린 짝의 예는 적지 않는다 — 적으면 그 말을 따라 한다(0.4.5 평가)
+const OUTER_WHEEL = `[바깥쪽 바퀴 — 회전 방향과 바퀴 쪽을 함께 말할 때는 아래 문장을 그대로 쓴다]
+- "좌회전하면 오른쪽 바퀴가 바깥쪽이에요."
+- "우회전하면 왼쪽 바퀴가 바깥쪽이에요."
+- 학생이 회전 방향을 말했으면 그 방향의 문장 하나만 쓴다. 말하지 않았으면 두 문장을 모두 쓴다. 한쪽만 쓰면 반대 방향으로 도는 학생이 잘못 안다.
+- 어느 바퀴인지와 관계없는 질문(판정 기준, 자릿수, 계산 방법이 맞는지 등)에는 이 문장을 붙이지 않는다.
+- 까닭을 물으면 "차는 도는 쪽을 가운데 두고 원을 그려서, 그 반대편 바퀴가 더 큰 원을 그려요."라고 말한다.`
+
 /** 최소회전반경 과제용(공통 역할·안전·개인정보·말투는 제동력과 같다). 학생 사례의 각도·R·판정은 받지도 넣지도 않는다. */
 function buildTurningPrompt(task: NonNullable<TaskContext['turning']>, { mode, stepId }: { mode: 'guided' | 'unguided'; stepId: string | null }): string {
   const r = task.ruleset
@@ -122,7 +131,9 @@ ${mode === 'unguided' ? withheldSection(turningMeanings(r), '좁은 골목에서
 ${turningCriteria(r)}
 
 [교과서 예시 — 설명에만 쓰는 숫자]
-- 우회전, 바깥쪽(좌측) 바퀴 30°, 축거 3 m, r 0.1 m → R = 3 ÷ 0.5 + 0.1 = 6.1 m → 12 m 이하이므로 양호.`}
+- 우회전하면 왼쪽 바퀴가 바깥쪽이에요. 왼쪽 바퀴 30°, 축거 3 m, r 0.1 m → R = 3 ÷ 0.5 + 0.1 = 6.1 m → 12 m 이하이므로 양호.
+
+${OUTER_WHEEL}`}
 
 [작업 순서${mode === 'unguided' ? UNGUIDED_STEPS_NOTE : ''}]
 ${steps}
