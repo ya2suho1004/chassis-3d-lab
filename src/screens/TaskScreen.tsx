@@ -2,6 +2,7 @@ import { ITEM_LABEL, safetyIssueText } from '../app/resultLabels'
 import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import { codeLabel, feedbackFor, guidanceFor } from '../app/session'
+import { calcRules } from '../app/calcRules'
 import { answerFeedbackAllowed } from '../domain/feedbackPolicy'
 import type { RecordPayload, SessionContext } from '../domain/record'
 import { attempt, calculatorKindOf, logCalculation, markFeedbackShown, pauseRun, requestHint, resumeRun, serializeRun, submitResponse, type OffSubStep, type SubmitOutcome, type TaskRun } from '../domain/taskEngine'
@@ -213,6 +214,7 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
   const shownSteps = stepsForDisplay(task.steps, run.difficultyMode, session.recordId)
   const guidance = guidanceFor(run)
   const showMarks = answerFeedbackAllowed(run)
+  const rules = calcRules(run)
   // 칸 표시는 수행 기록의 최종 답에서 읽는다(설계 §7) — 안내 없음은 최초 답이 다 모이기 전까지 '저장'만
   // 칸 표시: 고쳤지만 입력하지 않은 칸은 '입력 전'(마무리 §3), 아니면 수행 기록의 최종 답 정오(안내 없음은 '저장'만)
   const mark = (id: string) => fieldMark(run, inputs, id).text
@@ -538,15 +540,15 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
             <tbody>
               <tr><td>회전 방향</td><td colSpan={3}><b>{dirLabel}</b> <span className="small">(시험위원 지정)</span></td></tr>
               <tr><td>제시값</td><td colSpan={3}>축거 L = {m.wheelbaseM} m, r = {m.kingpinOffsetM} m</td></tr>
-              <tr><td>최소회전반경 (m)</td><td><input id={responseInputId('radius')} inputMode="decimal" maxLength={NUMBER_INPUT_MAX} value={inputs.radius ?? ''} onChange={(e) => setInputs({ ...inputs, radius: e.target.value })} disabled={!listIo.open('radius')} aria-label="최소회전반경" /></td><td>{task.ruleset.radiusMaxM} m 이하</td><td><button onClick={() => submit('radius')} disabled={!listIo.open('radius')}>입력</button> <span className={`mark ${markClass('radius')}`}>{mark('radius')}</span></td></tr>
+              <tr><td>최소회전반경 (m)</td><td><input id={responseInputId('radius')} inputMode="decimal" maxLength={NUMBER_INPUT_MAX} value={inputs.radius ?? ''} onChange={(e) => setInputs({ ...inputs, radius: e.target.value })} disabled={!listIo.open('radius')} aria-label="최소회전반경" /></td><td>{rules.cell.radius}</td><td><button onClick={() => submit('radius')} disabled={!listIo.open('radius')}>입력</button> <span className={`mark ${markClass('radius')}`}>{mark('radius')}</span></td></tr>
               <tr><td>판정</td><td>
                 <label className="radio"><input id={responseInputId('vehicleCondition')} type="radio" name="verdict" disabled={!listIo.open('vehicleCondition')} checked={inputs.vehicleCondition === 'pass'} onChange={() => setInputs({ ...inputs, vehicleCondition: 'pass' })} /> 양호</label>
                 <label className="radio"><input type="radio" name="verdict" disabled={!listIo.open('vehicleCondition')} checked={inputs.vehicleCondition === 'fail'} onChange={() => setInputs({ ...inputs, vehicleCondition: 'fail' })} /> 불량</label>
-              </td><td>기준 이하이면 양호</td><td><button onClick={() => submit('vehicleCondition')} disabled={!listIo.open('vehicleCondition')}>입력</button> <span className={`mark ${markClass('vehicleCondition')}`}>{mark('vehicleCondition')}</span></td></tr>
-              <tr><td>산출 근거</td><td colSpan={3}><input value={action} onChange={(e) => setAction(e.target.value)} placeholder="예: L ÷ sin α + r" aria-label="산출 근거" /> <span className="small">(점수에 넣지 않고 기록에도 남지 않아요)</span></td></tr>
+              </td><td>{rules.cell.verdict}</td><td><button onClick={() => submit('vehicleCondition')} disabled={!listIo.open('vehicleCondition')}>입력</button> <span className={`mark ${markClass('vehicleCondition')}`}>{mark('vehicleCondition')}</span></td></tr>
+              <tr><td>산출 근거</td><td colSpan={3}><input value={action} onChange={(e) => setAction(e.target.value)} placeholder={rules.noteExample} aria-label="산출 근거" /> <span className="small">(점수에 넣지 않고 기록에도 남지 않아요)</span></td></tr>
             </tbody>
           </table>
-          <p className="small">산출식: R = L ÷ sin α + r (α = 회전할 때 바깥쪽 앞바퀴의 최대 조향각). 소수 첫째 자리까지 적고 둘째 자리는 버려요.</p>
+          <p className="small">{rules.formula}</p>
           {m.sinTable && <p className="small sintable">{Object.entries(m.sinTable).map(([a, v]) => `sin ${a}° = ${v}`).join(' · ')}</p>}
           <CalculatorPanel kind={calcKind} onEvaluate={logCalc} />
         </section>
@@ -568,16 +570,16 @@ export function TaskScreen({ repo, noRecord = false, session, initialRun, onFini
           <table className="sheet">
             <thead><tr><th>항목</th><th>산출값</th><th>기준</th><th></th></tr></thead>
             <tbody>
-              <tr><td>편차 (%)</td><td><input id={responseInputId('deviation')} inputMode="decimal" maxLength={NUMBER_INPUT_MAX} value={inputs.deviation ?? ''} onChange={(e) => setInputs({ ...inputs, deviation: e.target.value })} disabled={!listIo.open('deviation')} aria-label="편차" /></td><td>{task.ruleset.deviationMaxPercent}% 이내</td><td><button onClick={() => submit('deviation')} disabled={!listIo.open('deviation')}>입력</button> <span className={`mark ${markClass('deviation')}`}>{mark('deviation')}</span></td></tr>
-              <tr><td>합 (%)</td><td><input id={responseInputId('sum')} inputMode="decimal" maxLength={NUMBER_INPUT_MAX} value={inputs.sum ?? ''} onChange={(e) => setInputs({ ...inputs, sum: e.target.value })} disabled={!listIo.open('sum')} aria-label="합" /></td><td>뒤축 {task.ruleset.sumMinRearPercent}% 이상</td><td><button onClick={() => submit('sum')} disabled={!listIo.open('sum')}>입력</button> <span className={`mark ${markClass('sum')}`}>{mark('sum')}</span></td></tr>
+              <tr><td>편차 (%)</td><td><input id={responseInputId('deviation')} inputMode="decimal" maxLength={NUMBER_INPUT_MAX} value={inputs.deviation ?? ''} onChange={(e) => setInputs({ ...inputs, deviation: e.target.value })} disabled={!listIo.open('deviation')} aria-label="편차" /></td><td>{rules.cell.deviation}</td><td><button onClick={() => submit('deviation')} disabled={!listIo.open('deviation')}>입력</button> <span className={`mark ${markClass('deviation')}`}>{mark('deviation')}</span></td></tr>
+              <tr><td>합 (%)</td><td><input id={responseInputId('sum')} inputMode="decimal" maxLength={NUMBER_INPUT_MAX} value={inputs.sum ?? ''} onChange={(e) => setInputs({ ...inputs, sum: e.target.value })} disabled={!listIo.open('sum')} aria-label="합" /></td><td>{rules.cell.sum}</td><td><button onClick={() => submit('sum')} disabled={!listIo.open('sum')}>입력</button> <span className={`mark ${markClass('sum')}`}>{mark('sum')}</span></td></tr>
               <tr><td>판정</td><td>
                 <label className="radio"><input id={responseInputId('vehicleCondition')} type="radio" name="verdict" disabled={!listIo.open('vehicleCondition')} checked={inputs.vehicleCondition === 'pass'} onChange={() => setInputs({ ...inputs, vehicleCondition: 'pass' })} /> 양호</label>
                 <label className="radio"><input type="radio" name="verdict" disabled={!listIo.open('vehicleCondition')} checked={inputs.vehicleCondition === 'fail'} onChange={() => setInputs({ ...inputs, vehicleCondition: 'fail' })} /> 불량</label>
-              </td><td>편차·합 모두 기준 안이면 양호</td><td><button onClick={() => submit('vehicleCondition')} disabled={!listIo.open('vehicleCondition')}>입력</button> <span className={`mark ${markClass('vehicleCondition')}`}>{mark('vehicleCondition')}</span></td></tr>
+              </td><td>{rules.cell.verdict}</td><td><button onClick={() => submit('vehicleCondition')} disabled={!listIo.open('vehicleCondition')}>입력</button> <span className={`mark ${markClass('vehicleCondition')}`}>{mark('vehicleCondition')}</span></td></tr>
               <tr><td>정비 및 조치할 사항</td><td colSpan={3}><input value={action} onChange={(e) => setAction(e.target.value)} placeholder="양호면 '없음'" aria-label="조치" /> <span className="small">(점수에 넣지 않고 기록에도 남지 않아요)</span></td></tr>
             </tbody>
           </table>
-          <p className="small">산출식: 편차 = (큰 값 − 작은 값) ÷ 축중 × 100, 합 = (좌 + 우) ÷ 축중 × 100. 소수 첫째 자리까지 적고 둘째 자리는 버려요.</p>
+          <p className="small">{rules.formula}</p>
           <CalculatorPanel kind={calcKind} onEvaluate={logCalc} />
         </section>
         )}
