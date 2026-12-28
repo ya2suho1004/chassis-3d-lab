@@ -2,6 +2,7 @@
 // 대사는 대본형이며 판정·채점과 무관하다. 과제 받기는 기존 onReceiveTask(수행 번호 발급·초안 저장)를 그대로 부른다.
 import { useState } from 'react'
 import { DONE_LINE, requestCopy } from '../app/requests'
+import { useWindowKeys, WINDOW_LAYER } from './useWindowKeys'
 
 /** nickname: 캐릭터 만들기 닉네임(설계 2026-11-03) — 첫 인사에서 부른다. aiAvailable=false(비기록 모드)면 AI 교관을 권하지 않는다.
  *  done: 수행을 마친 뒤 둘러보기(설계 2026-11-16-debrief-and-free-roam 1-6) — 과제를 다시 주지 않는다 */
@@ -30,6 +31,7 @@ export function NpcDialog({ near, running, done = false, taskTitle, taskId, nick
   onGoToNpc: () => void; onOpenTasks: () => void; onInspect: () => void; onClose: () => void
 }) {
   const lines = npcLines({ near, running, done, taskTitle, taskId, nickname, aiAvailable, guided })
+  const keys = useWindowKeys({ layer: WINDOW_LAYER.dialog, onClose, focus: '.g-bubble' })
   const [page, setPage] = useState(0)
   const [after, setAfter] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -38,7 +40,7 @@ export function NpcDialog({ near, running, done = false, taskTitle, taskId, nick
   const text = after ?? lines[i]
 
   return (
-    <div className="g-dialog" role="dialog" aria-label="교관과 대화" data-feel="press">
+    <div className="g-dialog" role="dialog" aria-label="교관과 대화" data-feel="press" ref={keys}>
       <button className="g-bubble" onClick={() => { if (!last && !after) setPage(page + 1) }} aria-label={last || after ? '교관 대사' : '교관 대사 — 눌러서 다음'}>
         <span className="g-name">교관</span>
         <span className="g-say">{text}</span>

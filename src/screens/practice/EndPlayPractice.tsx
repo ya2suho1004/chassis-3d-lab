@@ -1,5 +1,5 @@
 // 엔드플레이 연습(기록 없음, 값은 연습용) — 상태와 연습 창. 장면은 src/scene/EndPlayRig.tsx, 계산은 src/scene/endPlay.ts.
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { closeKeyboard } from '../../app/closeKeyboard'
 import { fmtMm, PRACTICE_PAPER_SOURCE, practiceRangeOkText, verdictInRange, type PracticeSpec, type Verdict } from '../../app/practiceSpec'
 import { needleAngle } from '../../scene/dialGauge'
@@ -7,7 +7,7 @@ import { checkEndPlay, endPlayTravel, initialEndPlayState, randomEndPlayCase, ty
 import type { EndPlayPractice } from '../../scene/EndPlayRig'
 import { VerdictPick } from './VerdictPick'
 
-export function useEndPlayPractice(spec: PracticeSpec): { scene: Omit<EndPlayPractice, 'open'>; panel: (onClose: () => void) => ReactNode; stop: () => void } {
+export function useEndPlayPractice(spec: PracticeSpec): { scene: Omit<EndPlayPractice, 'open'>; panel: (onClose: () => void, keys?: Ref<HTMLDivElement>) => ReactNode; stop: () => void } {
   const [c, setC] = useState(() => randomEndPlayCase())
   const st = useRef<EndPlayState>(initialEndPlayState())
   const [bezelDeg, setBezelDeg] = useState(0)
@@ -37,8 +37,8 @@ export function useEndPlayPractice(spec: PracticeSpec): { scene: Omit<EndPlayPra
   return {
     scene: { st, c, bezelDeg },
     stop,
-    panel: (onClose) => (
-      <div className="g-practice" role="dialog" aria-label="엔드플레이 연습">
+    panel: (onClose, keys) => (
+      <div className="g-practice" role="dialog" aria-label="엔드플레이 연습" ref={keys}>
         <div className="g-practice-head"><b>엔드플레이 연습</b><span className="small">기록 없음 · 연습용 값(실측 아님)</span><button className="g-x" aria-label="연습 닫기" onClick={onClose}>✕</button></div>
         <p className="small">게이지는 입력축 끝 면에 수직으로 대 두었어요. 축을 끝까지 내린 자리에서 영점을 맞추고, 끝까지 들어 올려 바늘이 움직인 폭(엔드플레이)을 적어요. 1눈금 = 0.01 mm.</p>
         <p className="g-spec">규정값: 엔드플레이 {fmtMm(spec.endPlayMinMm)}~{fmtMm(spec.endPlayMaxMm)} mm · {PRACTICE_PAPER_SOURCE}</p>
