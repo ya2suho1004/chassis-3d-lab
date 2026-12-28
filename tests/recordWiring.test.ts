@@ -95,7 +95,10 @@ describe('게임 화면 연결(§3.3·§6)', () => {
     expect(lab).toMatch(/joystickRef\.current = \{ x: 0, y: 0 \}/)
     const all = lab.match(/className="g-gaugebtn/g)?.length ?? 0
     expect(all).toBeGreaterThan(0)
-    expect(lab.match(/!recording && [^\n]*className="g-gaugebtn/g)?.length).toBe(all)
+    // 디스크 작업대의 두 단추는 묶음(.g-gaugestack)째 숨긴다(D72)
+    const stack = lab.match(/\{!practicing && !viewing && !recording && discNear && \(\n\s+<div className="g-gaugestack">\n([\s\S]*?)<\/div>/)?.[1]?.match(/className="g-gaugebtn/g)?.length
+    expect(stack).toBe(2)
+    expect((lab.match(/!recording && [^\n]*className="g-gaugebtn/g)?.length ?? 0) + stack!).toBe(all)
   })
   test('창이 열리면 교관에게 걷던 걸음·조작 안내가 창 위로 뜨지 않고, 질문 창은 창 위에서 열고 닫으면 창으로 초점이 돌아온다', () => {
     expect(lab).toMatch(/joystickRef\.current = \{ x: 0, y: 0 \}\n\s+setTalkOnArrive\(false\)/)

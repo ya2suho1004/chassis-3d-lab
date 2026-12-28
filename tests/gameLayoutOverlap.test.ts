@@ -21,6 +21,14 @@ describe('게임 화면 겹침 방지 규칙', () => {
     expect(block).toMatch(/\.g-gaugebtn \{ left:16px; bottom:201px; transform:none; \}/)
     expect(block).toMatch(/\.g-gaugebtn\.on \{ bottom:16px; \}/)
   })
+  test('단추가 둘인 디스크 작업대에서는 장비 설명 카드가 한 단추(44+8px)만큼 더 비켜선다(D72)', () => {
+    const block = css.slice(css.indexOf('@media (max-width: 760px) and (min-height: 501px) {'))
+    expect(block).toMatch(/\.g-gaugestack \{ left:16px; bottom:201px; transform:none; \}/)
+    expect(block).toMatch(/bottom:256px; \}\s*\.g-gaugestack ~ \.g-info \{ bottom:308px; \}/)
+    expect(block).toMatch(/\.g-info \{ bottom:120px;[^}]*\}\s*\.g-gaugestack ~ \.g-info \{ bottom:172px; \}/)
+    const lab = fs.readFileSync('src/screens/LabScreen.tsx', 'utf8')
+    expect(lab.indexOf('className="g-gaugestack"')).toBeLessThan(lab.indexOf('className="g-info"'))
+  })
   test('장비 설명 카드는 가운데 버튼 위로 올리고 양옆 버튼 열을 비운다', () => {
     expect(css).toMatch(/@media \(min-width: 761px\) and \(min-height: 501px\) \{\s*\.g-info \{ bottom:120px; width:min\(520px, calc\(100vw - 420px\)\); \}/)
   })

@@ -251,6 +251,10 @@ button.g-save.bad { font:inherit; font-weight:700; color:#fff; background:#b3261
 /* 계기 보기 버튼(조작부 근처) */
 .g-gaugebtn { position:absolute; left:50%; bottom:64px; transform:translateX(-50%); border:2px solid #fff; border-radius:22px; background:rgba(20,24,32,.8); color:#fff; padding:8px 18px; font-weight:700; z-index:5; }
 .g-gaugebtn.on { bottom:24px; background:#c62828; }
+/* 연습이 둘인 작업대(디스크): 두 단추를 가운데 버튼 자리에 위아래로 쌓는다. 자리는 묶음이 정하고 단추는 그 안에서 흐른다 — 글이 길어져도 서로 겹치지 않는다(D72) */
+.g-gaugestack { position:absolute; left:50%; bottom:64px; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; z-index:5; }
+.g-gaugestack .g-gaugebtn { position:static; transform:none; min-height:44px; white-space:nowrap; }
+@media (max-height: 500px) and (min-width: 640px) { .g-gaugestack { flex-direction:row; } } /* 폰 가로는 높이가 모자라고 가운데 폭이 넉넉해 나란히 */
 /* 불러오기 화면 · 첫 조작 안내 · 품질 알림 */
 .g-loading { position:absolute; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:#1d2733; color:#fff; }
 .g-loading b { font-size:20px; }
@@ -511,11 +515,14 @@ main.wa.screen::before { content:""; position:fixed; inset:0; z-index:-1; backgr
   /* 가운데 버튼(계기 보기 등)은 조이스틱·수행 버튼 사이에 들어가지 않으므로 질문 버튼 위로. 계기 닫기는 조이스틱이 숨는 자리 */
   .g-gaugebtn { left:16px; bottom:201px; transform:none; }
   .g-gaugebtn.on { bottom:16px; }
+  .g-gaugestack { left:16px; bottom:201px; transform:none; }
   .g-info { left:16px; right:16px; width:auto; transform:none; bottom:256px; }
+  .g-gaugestack ~ .g-info { bottom:308px; }
 }
 /* 태블릿·노트북: 장비 설명 카드를 가운데 버튼 위로 올리고 양옆(조이스틱·질문 / 행동 버튼) 열을 비운다 */
 @media (min-width: 761px) and (min-height: 501px) {
   .g-info { bottom:120px; width:min(520px, calc(100vw - 420px)); }
+  .g-gaugestack ~ .g-info { bottom:172px; }
 }
 /* 태블릿 폭: 위쪽 버튼 줄과 의뢰 카드가 한 줄에 들어가지 않으므로 카드를 버튼 줄 아래로 */
 @media (min-width: 761px) and (max-width: 1100px) and (min-height: 501px) {

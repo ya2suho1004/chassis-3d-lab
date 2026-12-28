@@ -20,12 +20,12 @@ import { loginValid } from '../teacher/serverAdmin'
 import { LESSON_LABEL } from '../app/lesson'
 import { DEFAULT_SESSION_CODE, SESSIONS, applySessionRules, isExpertSession, sessionDef } from '../app/sessions'
 import { todaySummary } from '../app/todaySummary'
-import { DEFAULT_PRACTICE_SPEC, fmtMm, loadPracticeSpec, savePracticeSpec, type PracticeSpec } from '../app/practiceSpec'
+import { DEFAULT_PRACTICE_SPEC, fmtMm, loadPracticeSpec, okThicknessMm, savePracticeSpec, type PracticeSpec } from '../app/practiceSpec'
 
 const TEACHER_PIN = '0000' // 시연용. 화면 숨김·공통 PIN은 보안 통제가 아니다(설계 03 §7).
 
-/** 범위로 된 연습 규정값을 입력 칸 글자로 */
-const rangeForm = (s: PracticeSpec) => ({ epMin: fmtMm(s.endPlayMinMm), epMax: fmtMm(s.endPlayMaxMm), tgMin: fmtMm(s.toneGapMinMm), tgMax: fmtMm(s.toneGapMaxMm) })
+/** 연습 규정값을 입력 칸 글자로 */
+const specText = (s: PracticeSpec) => ({ runout: fmtMm(s.runoutMaxMm), backlash: fmtMm(s.backlashMaxMm), thickness: fmtMm(s.thicknessMinMm), epMin: fmtMm(s.endPlayMinMm), epMax: fmtMm(s.endPlayMaxMm), tgMin: fmtMm(s.toneGapMinMm), tgMax: fmtMm(s.toneGapMaxMm) })
 
 export function TeacherPanel({ repo, tasks, preset, counts, onPresetChange, onCountsChange, onClose, onSent }: {
   repo: Repository
@@ -49,7 +49,7 @@ export function TeacherPanel({ repo, tasks, preset, counts, onPresetChange, onCo
   const [sending, setSending] = useState(false)
   const [sendLog, setSendLog] = useState<OutboxItemResult[] | null>(null)
   const endpoint = getSubmitEndpoint()
-  const [specForm, setSpecForm] = useState(() => { const s = loadPracticeSpec(); return { runout: fmtMm(s.runoutMaxMm), backlash: fmtMm(s.backlashMaxMm), ...rangeForm(s) } })
+  const [specForm, setSpecForm] = useState(() => specText(loadPracticeSpec()))
   const [specMsg, setSpecMsg] = useState<string | null>(null)
   // 시작 영상(인트로, 설계 2026-11-03) 끄기 — 이 기기 화면 설정
   const [introOff, setIntroOff] = useState(() => loadIntroPrefs().off)
@@ -77,13 +77,14 @@ export function TeacherPanel({ repo, tasks, preset, counts, onPresetChange, onCo
 
   const saveSpec = (reset: boolean) => {
     if (reset) {
-      setSpecForm({ runout: fmtMm(DEFAULT_PRACTICE_SPEC.runoutMaxMm), backlash: fmtMm(DEFAULT_PRACTICE_SPEC.backlashMaxMm), ...rangeForm(DEFAULT_PRACTICE_SPEC) })
+      setSpecForm(specText(DEFAULT_PRACTICE_SPEC))
       return setSpecMsg(savePracticeSpec(null) ? '기본값으로 되돌렸습니다.' : '이 기기에 저장하지 못했습니다(브라우저 저장 제한).')
     }
-    const [r, b, epMin, epMax, tgMin, tgMax] = [specForm.runout, specForm.backlash, specForm.epMin, specForm.epMax, specForm.tgMin, specForm.tgMax].map((t) => Number(t.replace(',', '.'))) as [number, number, number, number, number, number]
+    const [r, b, epMin, epMax, tgMin, tgMax, th] = [specForm.runout, specForm.backlash, specForm.epMin, specForm.epMax, specForm.tgMin, specForm.tgMax, specForm.thickness].map((t) => Number(t.replace(',', '.'))) as [number, number, number, number, number, number, number]
     if (![r, b, epMin, epMax, tgMin, tgMax].every((v) => Number.isFinite(v) && v > 0 && v <= 10)) return setSpecMsg('0보다 크고 10 이하인 mm 값으로 적어 주세요.')
+    if (!okThicknessMm(th)) return setSpecMsg('디스크 두께는 0보다 크고 40 이하인 mm 값으로 적어 주세요.')
     if (epMin >= epMax || tgMin >= tgMax) return setSpecMsg('범위는 앞 칸이 뒤 칸보다 작아야 합니다.')
-    setSpecMsg(savePracticeSpec({ runoutMaxMm: r, backlashMaxMm: b, endPlayMinMm: epMin, endPlayMaxMm: epMax, toneGapMinMm: tgMin, toneGapMaxMm: tgMax }) ? '저장했습니다. 다음에 실습장에 들어갈 때부터 적용됩니다.' : '이 기기에 저장하지 못했습니다(브라우저 저장 제한).')
+    setSpecMsg(savePracticeSpec({ runoutMaxMm: r, backlashMaxMm: b, endPlayMinMm: epMin, endPlayMaxMm: epMax, toneGapMinMm: tgMin, toneGapMaxMm: tgMax, thicknessMinMm: th }) ? '저장했습니다. 다음에 실습장에 들어갈 때부터 적용됩니다.' : '이 기기에 저장하지 못했습니다(브라우저 저장 제한).')
   }
 
   const downloadCsv = async () => {
@@ -189,9 +190,10 @@ export function TeacherPanel({ repo, tasks, preset, counts, onPresetChange, onCo
       <TeacherLinkCards sessionCode={form.sessionCode} preset={preset} base={`${window.location.origin}${window.location.pathname}`} />
 
       <h3>연습 규정값 (이 기기)</h3>
-      <p className="small">디스크 런아웃·차동기어 백래시는 이 값 이하면 양호, 입력축 엔드플레이·톤휠 간극은 이 범위 안이면 양호입니다. 기본값은 교사 확인지 0F의 0.10 mm와 실습장 규정값 종이(엔드플레이 0.15~0.25 mm, 톤휠 간극 앞 0.30~0.90 mm)입니다. 연습은 기록이 없습니다.</p>
+      <p className="small">디스크 런아웃·차동기어 백래시는 이 값 이하면 양호, 디스크 두께는 이 값 이상이면 양호, 입력축 엔드플레이·톤휠 간극은 이 범위 안이면 양호입니다. 기본값은 교사 확인지 0F의 0.10 mm와 실습장 규정값 종이(디스크 두께 20 mm, 엔드플레이 0.15~0.25 mm, 톤휠 간극 앞 0.30~0.90 mm)입니다. 연습은 기록이 없습니다.</p>
       <div className="row">
         <label>디스크 런아웃 <input inputMode="decimal" value={specForm.runout} onChange={(e) => setSpecForm({ ...specForm, runout: e.target.value })} aria-label="디스크 런아웃 한계(mm)" style={{ width: 80 }} /> mm 이하</label>
+        <label>디스크 두께 <input inputMode="decimal" value={specForm.thickness} onChange={(e) => setSpecForm({ ...specForm, thickness: e.target.value })} aria-label="디스크 두께 한계(mm)" style={{ width: 80 }} /> mm 이상</label>
         <label>백래시 <input inputMode="decimal" value={specForm.backlash} onChange={(e) => setSpecForm({ ...specForm, backlash: e.target.value })} aria-label="백래시 한계(mm)" style={{ width: 80 }} /> mm 이하</label>
       </div>
       <div className="row">

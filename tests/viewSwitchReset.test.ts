@@ -23,7 +23,7 @@ describe('화면을 바꾸면 카메라를 쥐던 상태를 푼다', () => {
     expect(reset).toContain('setTalkOnArrive(false)')
   })
 
-  test('계기·측정판 가까이 보기와 연습 넷', () => {
+  test('계기·측정판 가까이 보기와 연습 다섯(엔드플레이·톤휠·두께는 rangeOpen 하나)', () => {
     expect(reset).toContain('setCloseUp(false)')
     expect(reset).toContain('setTtSide(null)')
     expect(reset).toContain('setDiscOpen(false)')
@@ -31,7 +31,7 @@ describe('화면을 바꾸면 카메라를 쥐던 상태를 푼다', () => {
     expect(reset).toContain('setRangeOpen(null)')
   })
 
-  test('장면에서 카메라를 쥐는 것은 이 일곱뿐이다 — 늘리면 위 묶음에도 더한다', () => {
-    expect(scene).toContain('const camBusy = npcTalking || panelCloseUp || discOpen || blOpen || epOpen || toneOpen || ttOpen\n')
+  test('장면에서 카메라를 쥐는 것은 이 여덟뿐이다 — 늘리면 위 묶음에도 더한다', () => {
+    expect(scene).toContain('const camBusy = npcTalking || panelCloseUp || discOpen || blOpen || epOpen || toneOpen || thickOpen || ttOpen\n')
   })
 })

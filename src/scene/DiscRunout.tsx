@@ -18,7 +18,7 @@ useGLTF.preload(DISC_FIXTURE_URL, false, true)
 useGLTF.preload(DIAL_GAUGE_H_URL, false, true)
 
 /** build_disc_fixture.py 상수와 같아야 한다(m) */
-export const DISC_FIXTURE = { axisZ: 0.3, discR: 0.14, measureIn: 0.01 } as const
+export const DISC_FIXTURE = { axisZ: 0.3, discR: 0.14, measureIn: 0.01, centerX: -0.075, thickMm: 22 } as const
 
 /** 연습 상태(LabScreen이 들고 있다): 돌리는 방향(−1·0·1), 디스크 각도(rad), 측정축 위치(mm) */
 export interface DiscControl { spin: number; angle: number; travel: number }
@@ -38,13 +38,25 @@ export function checkRunout(answer: number, c: DiscCase): boolean {
   return Number.isFinite(answer) && Math.abs(answer - c.tir) <= 0.01 + 1e-9
 }
 
-function FixtureModel({ rotorRef }: { rotorRef: React.MutableRefObject<THREE.Object3D | null> }) {
+/** 두께 연습(결정 D72)이 이 디스크를 함께 쓴다: 열려 있으면 게이지를 치우고, plates(보여 줄 두께, mm)만큼 두 마찰판을 옮긴다 */
+export interface DiscThickness { open: boolean; plates: React.MutableRefObject<number | null> }
+
+/** 두께 t mm로 보이게 두 마찰판을 가운데로 옮긴다(지역 x: 바깥 판은 +, 안쪽 판은 −). null이면 모델 그대로(22 mm) */
+export function setDiscThickness(fixture: THREE.Object3D, t: number | null): void {
+  const d = t === null ? 0 : (DISC_FIXTURE.thickMm - t) / 2000
+  const out = fixture.getObjectByName('PlateOut'), inn = fixture.getObjectByName('PlateIn')
+  if (out) out.position.x = d
+  if (inn) inn.position.x = -d
+}
+
+function FixtureModel({ rotorRef, plates }: { rotorRef: React.MutableRefObject<THREE.Object3D | null>; plates?: DiscThickness['plates'] }) {
   const gltf = useGLTF(DISC_FIXTURE_URL, false, true)
   const scene = useMemo(() => gltf.scene.clone(true), [gltf.scene])
   useLayoutEffect(() => {
     scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true } })
     rotorRef.current = scene.getObjectByName('Rotor') ?? null
   }, [scene, rotorRef])
+  useFrame(() => setDiscThickness(scene, plates?.current ?? null))
   return <primitive object={scene} />
 }
 
@@ -61,7 +73,7 @@ function useGaugeOffset(preload: number): THREE.Vector3 | null {
   }, [fix.scene, gauge.scene, preload])
 }
 
-function Rig({ ctl, disc, bezelDeg }: { ctl: React.MutableRefObject<DiscControl>; disc: DiscCase; bezelDeg: number }) {
+function Rig({ ctl, disc, bezelDeg, thick }: { ctl: React.MutableRefObject<DiscControl>; disc: DiscCase; bezelDeg: number; thick?: DiscThickness }) {
   const rotor = useRef<THREE.Object3D | null>(null)
   const travelRef = useRef(disc.preload)
   const offset = useGaugeOffset(disc.preload)
@@ -74,8 +86,8 @@ function Rig({ ctl, disc, bezelDeg }: { ctl: React.MutableRefObject<DiscControl>
   })
   return (
     <group>
-      <FixtureModel rotorRef={rotor} />
-      {offset && <group position={offset}><DialGaugeModel pose="h" travelRef={travelRef} bezelDeg={bezelDeg} /></group>}
+      <FixtureModel rotorRef={rotor} plates={thick?.plates} />
+      {offset && <group position={offset} visible={!thick?.open}><DialGaugeModel pose="h" travelRef={travelRef} bezelDeg={bezelDeg} /></group>}
     </group>
   )
 }
@@ -94,10 +106,10 @@ export function gaugeFaceInRig(preload: number): THREE.Vector3 {
   return v.applyAxisAngle(new THREE.Vector3(0, 1, 0), RIG_ROTATION)
 }
 
-export function DiscRunoutRig({ position, ctl, disc, bezelDeg, open }: { position: [number, number, number]; ctl: React.MutableRefObject<DiscControl>; disc: DiscCase; bezelDeg: number; open: boolean }) {
+export function DiscRunoutRig({ position, ctl, disc, bezelDeg, open, thick }: { position: [number, number, number]; ctl: React.MutableRefObject<DiscControl>; disc: DiscCase; bezelDeg: number; open: boolean; thick?: DiscThickness }) {
   return (
     <group position={position} rotation-y={RIG_ROTATION}>
-      <ModelSlot fallback={null} failed={open ? <Html position={[0, 0.3, 0]} center style={{ pointerEvents: 'none' }}><div className="label3d">연습 장비를 아직 받지 못했어요</div></Html> : null}><Rig ctl={ctl} disc={disc} bezelDeg={bezelDeg} /></ModelSlot>
+      <ModelSlot fallback={null} failed={open || thick?.open ? <Html position={[0, 0.3, 0]} center style={{ pointerEvents: 'none' }}><div className="label3d">연습 장비를 아직 받지 못했어요</div></Html> : null}><Rig ctl={ctl} disc={disc} bezelDeg={bezelDeg} thick={thick} /></ModelSlot>
     </group>
   )
 }

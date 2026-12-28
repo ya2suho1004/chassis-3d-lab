@@ -9,7 +9,7 @@ export const STUDENT_FILES = [
   'src/chat/ChatPanel.tsx', 'src/scene/LabScene.tsx',
   ...['AvatarScreen', 'Calculator', 'CodexWindow', 'FeedbackBox', 'IntroScreen', 'LabScreen', 'NpcDialog', 'ProgressDots', 'RecordFields', 'RecordSheet',
     'RecordWindow', 'ResultScreen', 'ResumeScreen', 'SceneGuard', 'StartScreen', 'TakenScreen', 'TaskScreen', 'TurningDialPicture', 'WorkLog'].map((n) => `src/screens/${n}.tsx`),
-  'src/screens/practice/EndPlayPractice.tsx', 'src/screens/practice/TonePractice.tsx',
+  'src/screens/practice/EndPlayPractice.tsx', 'src/screens/practice/TonePractice.tsx', 'src/screens/practice/ThicknessPractice.tsx',
 ]
 
 export function screenTexts(path: string): { line: number; text: string }[] {

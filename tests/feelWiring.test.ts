@@ -141,9 +141,10 @@ describe('버튼 누름 소리의 허용 구역(설계 §4.1)', () => {
       '<button className="g-gaugebtn" data-feel="press" onClick={() => setTtSide(\'left\')}>',
       '<button className="g-gaugebtn" data-feel="press" onClick={() => { setDiscOpen(true); setDiscMsg(null) }}>',
       '<button className="g-gaugebtn" data-feel="press" onClick={() => { setBlOpen(true); setBlMsg(null) }}>',
+      '<button className="g-gaugebtn" data-feel="press" onClick={() => setRangeOpen(\'thickness\')}>',
       '<button className="g-chatbtn" data-feel="press" onClick={() => setChatOpen(true)}>',
     ]) expect(lab, s).toContain(s)
-    expect(lab.match(/data-feel="press"/g)).toHaveLength(12)
+    expect(lab.match(/data-feel="press"/g)).toHaveLength(13)
     expect(npc).toContain('<div className="g-dialog" role="dialog" aria-label="교관과 대화" data-feel="press" ref={keys}>')
   })
   test('표시(data-feel)를 다는 파일은 실습 화면·교관 대화·과제 패널·도감 창(닫기 버튼, 설계 2026-11-16) 넷뿐이다(판정 파일은 표시의 이름만 안다). 다른 화면에 표시가 붙으면 여기서 걸린다', () => {
