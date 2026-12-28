@@ -3,7 +3,7 @@
 // 3D 장면 안쪽은 그리지 않고, 장면에 넘긴 '강조할 장비'만 본다.
 //
 // 일부러 보지 않는 것(정해지면 여기에 더한다):
-// - 산출식·절사 방법·판정 기준·sin 표가 처음부터 보이는 것(가-4). 숨길지 MOON이 아직 정하지 않았다. 보여야 한다고도, 숨겨야 한다고도 시험하지 않는다.
+// - 자릿수(둘째 자리 버림) 안내와 sin 표. 답을 적는 데 필요해 처음부터 보인다(가-4, 결정 D69).
 // - 힌트 단추. 안내 없음에도 있고, 학생이 누르면 '다음 할 일'이 나온다. 저절로 나오지 않는지만 본다.
 // 계기(표시창·측정판 그림)가 보여 주는 값은 학생이 읽어야 할 값이라 뺀다.
 import { createElement, type ReactElement } from 'react'
@@ -195,6 +195,11 @@ describe.each(TASKS)('%s', (_name, task, right, wrong) => {
   test.each(GUIDED_ONLY[task.taskId]!)('안내 있음 전용 문구: %s', (p) => {
     for (const s of [unguided, lucky]) for (const x of before(s)) expect(readable(x.html).includes(p), x.at).toBe(false)
     expect(guided.some((x) => readable(x.html).includes(p))).toBe(true)
+  })
+  test('산출식과 판정 기준이 없다. 안내 있음에는 처음부터, 안내 없음에는 처음 답을 다 저장한 뒤에 나온다(가-4)', () => {
+    const FORMULA = /÷|sin ?α|큰 값 −|\d+ ?(%|m) ?(이내|이상|이하)|기준 (안이면|이하이면)/
+    for (const s of [unguided, lucky]) { for (const x of before(s)) expect(readable(x.html).match(FORMULA)?.[0] ?? null, x.at).toBeNull(); expect(readable(s.at(-1)!.html)).toMatch(FORMULA) }
+    expect(before(guided).some((x) => FORMULA.test(readable(x.html)))).toBe(true)
   })
   test('작업 목록 순서가 정답 순서와 다르다', () => {
     const order = (s: Shot[]) => { const t = readable(s.find((x) => x.at === '과제 받음')!.html.split('class="steps"')[1]!); return task.steps.map((q) => t.indexOf(q.instruction.replace(/>/g, '&gt;'))) }
