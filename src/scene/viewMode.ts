@@ -1,6 +1,7 @@
 // 시점 3단계(게임 화면): 내려다보기 · 따라가기(3인칭, 어깨 뒤) · 내 눈으로(1인칭, 눈높이)
 // 카메라 수치·1인칭 고개 돌리기·가운데 조준점이 가리키는 장비를 순수 함수로 둔다(장면과 시험이 같이 쓴다).
-import { footprintOf, type Pt, type SceneEquipment } from './layoutModel'
+import type { VehiclePose } from './brakeRig'
+import { footprintOf, NEAR_RADIUS, nearEquipment, type Pt, type SceneEquipment, type SceneLayout } from './layoutModel'
 
 export type ViewMode = 'overview' | 'follow' | 'first'
 export const VIEW_MODES: ViewMode[] = ['overview', 'follow', 'first']
@@ -49,6 +50,36 @@ export function orbitPlacement(mode: Exclude<ViewMode, 'first'>, pos: Pt, fx: nu
     target: [pos.x, p.targetY, pos.z],
     position: [pos.x - ux * h, p.targetY + p.distance * Math.sin(elev), pos.z - uz * h],
   }
+}
+
+/** 지금 선 자리에서 차가 학생을 가릴 수 있을 때 카메라가 볼 수평 방향(남쪽 진입에서 차가 들어와 있을 때만). 없으면 null */
+export function standLookFor(layout: SceneLayout, pos: Pt, pose: VehiclePose): Pt | null {
+  if (pose === 'outside') return null
+  return layout.equipment.find((e) => e.standLook && nearEquipment(pos, e, NEAR_RADIUS))?.standLook ?? null
+}
+
+/** 카메라에서 볼 때 상자(e의 발자국 × 높이)가 학생의 몸(발목·허리·어깨, 폭 0.4 m)을 한 곳이라도 가리는가 */
+export function hidesStudent(cam: { x: number; y: number; z: number }, pos: Pt, e: SceneEquipment): boolean {
+  const f = footprintOf(e), dx = pos.x - cam.x, dz = pos.z - cam.z, l = Math.hypot(dx, dz) || 1
+  for (const side of [-0.2, 0, 0.2]) for (const y of [0.1, 0.6, 1.1]) {
+    const to = { x: pos.x - (dz / l) * side, y, z: pos.z + (dx / l) * side }
+    let t0 = 0, t1 = 1
+    for (const [a, b, lo, hi] of [[cam.x, to.x, f.xMin, f.xMax], [cam.y, to.y, 0, e.h], [cam.z, to.z, f.zMin, f.zMax]] as const) {
+      const d = b - a
+      if (Math.abs(d) < 1e-9) { if (a < lo || a > hi) t1 = -1; continue }
+      t0 = Math.max(t0, Math.min((lo - a) / d, (hi - a) / d)); t1 = Math.min(t1, Math.max((lo - a) / d, (hi - a) / d))
+    }
+    if (t0 < t1) return true
+  }
+  return false
+}
+
+/** 카메라를 대상 둘레로 가까운 쪽으로 돌려 look 방향을 보게 하는 한 걸음(높이·거리는 그대로). 다 돌았으면 done */
+export function turnStep(cam: Pt, target: Pt, look: Pt, dt: number, instant: boolean): { x: number; z: number; done: boolean } {
+  const d = Math.hypot(cam.x - target.x, cam.z - target.z), now = Math.atan2(cam.x - target.x, cam.z - target.z), goal = Math.atan2(-look.x, -look.z)
+  const left = Math.atan2(Math.sin(goal - now), Math.cos(goal - now)) * (instant ? 0 : Math.exp(-5 * Math.min(dt, 0.1)))
+  const done = Math.abs(left) < 0.01, a = done ? goal : goal - left
+  return { x: target.x + Math.sin(a) * d, z: target.z + Math.cos(a) * d, done }
 }
 
 /**

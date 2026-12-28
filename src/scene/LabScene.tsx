@@ -32,7 +32,7 @@ import type { TapPulse } from './feel/tapPulse'
 import { GoalBeacon } from './feel/GoalBeacon'
 import { goalSpotOf } from './feel/goalSpot'
 import type { ArrowTrack } from './feel/edgeArrow'
-import { AIM_RANGE, EYE_HEIGHT, FIRST_FOV, FIRST_LABEL_RADIUS, ORBIT_PRESET, aimedTarget, firstPersonLabel, lookStep, orbitPlacement, panelView, yawFromForward, type ViewMode } from './viewMode'
+import { AIM_RANGE, EYE_HEIGHT, FIRST_FOV, FIRST_LABEL_RADIUS, ORBIT_PRESET, aimedTarget, firstPersonLabel, hidesStudent, lookStep, orbitPlacement, panelView, standLookFor, turnStep, yawFromForward, type ViewMode } from './viewMode'
 import { CHARACTER_LAYER, CharacterModel, DEFAULT_LOOK, INSTRUCTOR_EYE, INSTRUCTOR_HEIGHT, SAFETY_SHOES, INSTRUCTOR_OUTFIT, STUDENT_OUTFIT, WALK_CYCLE_DISTANCE, headingFor, type CharacterAction, type CharacterLook } from './models/CharacterModel'
 import { bodyScale } from '../app/avatar'
 import { studentNameTagY, studentShown } from './nameTag'
@@ -661,6 +661,35 @@ function CameraRig({ view, posRef, look, start, face }: { view: ViewMode; posRef
   return null
 }
 
+/**
+ * 남쪽 진입: 설 자리에 섰을 때 롤러에 오른 차가 학생을 가리면 카메라를 학생 뒤로 한 번 돌린다(D68).
+ * 자리에 도착할 때, 차가 들어올 때, 시점을 바꿀 때만 본다. 화면을 손으로 끌면 바로 그만두고, 그 뒤에는 고른 방향을 그대로 둔다
+ */
+function ClearStandView({ layout, vehicle, vehiclePose, posRef, view, busy }: { layout: SceneLayout; vehicle: SceneEquipment; vehiclePose: BrakeRigState['vehicle']; posRef: React.MutableRefObject<Pt>; view: ViewMode; busy: boolean }) {
+  const { camera, controls } = useThree() as unknown as { camera: THREE.PerspectiveCamera; controls: OrbitControlsImpl | null }
+  const seen = useRef<ViewMode | null>(null)
+  const turning = useRef<Pt | null>(null)
+  useEffect(() => {
+    if (!controls) return
+    const stop = () => { turning.current = null }
+    controls.addEventListener('start', stop)
+    return () => controls.removeEventListener('start', stop)
+  }, [controls])
+  useFrame((_, dt) => {
+    if (busy || !controls) return
+    const p = posRef.current
+    const to = view === 'first' ? null : standLookFor(layout, p, vehiclePose)
+    const key = to ? view : null
+    if (key !== seen.current) { seen.current = key; turning.current = to && hidesStudent(camera.position, p, vehicle) ? to : null }
+    if (!turning.current) return
+    const n = turnStep(camera.position, p, turning.current, dt, !!prefersReducedMotion)
+    camera.position.x = n.x; camera.position.z = n.z
+    controls.update()
+    if (n.done) turning.current = null
+  })
+  return null
+}
+
 /** 1인칭: 눈높이에 카메라를 두고, 화면(캔버스)을 끌면 고개를 돌린다. 손가락 하나만 쓴다(조이스틱은 캔버스 밖이라 겹치지 않음) */
 function FirstPersonLook({ posRef, look }: { posRef: React.MutableRefObject<Pt>; look: React.MutableRefObject<{ yaw: number; pitch: number }> }) {
   const { camera, gl } = useThree()
@@ -1025,6 +1054,7 @@ export function LabScene({ layout, start, selectedId, highlightIds, lowSpec, ant
       {rangeView && <DiscCamera key={epOpen ? 'ep' : 'tone'} gaugeWorld={rangeView.at} back={rangeView.back} xFrac={rangeView.xFrac} diam={rangeView.diam} />}
       {ttOpen && turningCar && turntableCloseUp && <TurntableCamera key={turntableCloseUp} car={turningCar} side={turntableCloseUp} />}
       <CameraRig view={viewMode} posRef={posRef} look={look} start={start} face={{ x: (mz.xMin + mz.xMax) / 2, z: (mz.zMin + mz.zMax) / 2 }} />
+      {vehicle && <ClearStandView layout={layout} vehicle={vehicle} vehiclePose={rig.vehicle} posRef={posRef} view={viewMode} busy={camBusy} />}
       {first && !camBusy && <FirstPersonLook posRef={posRef} look={look} />}
       {first && !camBusy && onAim && <AimProbe layout={layout} onAim={onAim} />}
       <OrbitControls makeDefault enabled={!camBusy && !first} enablePan={false} minDistance={orbit.minDistance} maxDistance={orbit.maxDistance} minPolarAngle={orbit.minPolar} maxPolarAngle={orbit.maxPolar} />
