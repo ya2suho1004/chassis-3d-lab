@@ -301,7 +301,7 @@ describe('지시문(debrief-ko-0.3.1)', () => {
     }
     expect(hashOf('guided', NO_VERDICT_LINE, true)).toBe('bc8933532bda927371c29251c02bb6ee578ff2abd733469ead297e105021d357') // 0.4.1 + 한 줄
     // 0.4.5(D70)는 안내 없음에서만 산출식·판정 기준을 뺐다 → 안내 있음 해시는 그대로
-    expect(hashOf('unguided')).toBe('7c27e90e7523ea264465fc406705ee3e040abdf228079e98003806435829fcad') // 0.4.5
+    expect(hashOf('unguided')).toBe('7502f4154964299d36fc5bc7c130ef2fdb45384122f717e15682012ea6a8ac4c') // 0.4.5
   })
 })
 

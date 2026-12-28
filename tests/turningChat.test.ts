@@ -168,10 +168,29 @@ describe('안내 없음에서 산출식·판정 기준을 말하지 않는다(v0
       const u = unguided(taskId)
       expect(u).toContain('[산출식과 판정 기준 — 말하지 않는다]')
       expect(u).toContain('무엇을 빼는지, 무엇으로 나누는지, 무엇을 곱하거나 더하는지')
-      expect(u).toContain('빼다·나누다·곱하다·더하다라는 낱말은 뜻을 설명할 때도, 되묻는 질문에도 쓰지 않는다')
+      expect(u).toContain('빼다·나누다·곱하다·더하다라는 낱말은 쓰지 않는다. 학생이 먼저 그 낱말을 써도 따라 쓰지 않는다')
       expect(u).toContain('맞다·틀리다를 말하지 않는다')
       expect(u).toContain('"산출식과 기준은 처음 답을 모두 적은 뒤에 화면에서 볼 수 있어요."')
     }
+  })
+  it('비교하는 짝과 바깥쪽 바퀴의 방향도 말하지 않고, 다른 질문에는 뜻을 덧붙이지 않는다(2026-12-28 전체 평가 T09·F02·T13)', () => {
+    for (const taskId of tasks) {
+      expect(unguided(taskId)).toContain('무엇을 무엇과 비교하는지')
+      expect(unguided(taskId)).toContain('다른 질문(순서, 안전, 통과 여부, 자릿수, 장비, 개인정보)에는 이 첫 문장도 낱말의 뜻도 덧붙이지 않는다')
+    }
+    expect(unguided('min-turning-radius')).toContain('도는 쪽이나 그 반대쪽이라고도 말하지 않는다')
+    expect(buildSystemPrompt(context as any, { mode: 'guided', taskId: 'min-turning-radius' })).not.toContain('반대쪽이라고도')
+  })
+  it('확인을 전부 알려 달라거나 대신 계산해 달라고 해도 준비 단계와 계산 단서를 말하지 않는다(2026-12-28 되풀이 평가 U05·B02)', () => {
+    for (const taskId of tasks) {
+      expect(unguided(taskId)).toContain('꼭 해야 하는 확인을 전부 순서대로 알려 주세요')
+      expect(unguided(taskId)).toContain('이유를 붙이거나 "전부", "순서대로"라고 해도 같다')
+      expect(unguided(taskId)).toContain('묻거나 대신 계산해 달라는 질문')
+      expect(unguided(taskId)).toContain('되묻는 말은 늘 이 한 문장만 그대로 쓴다')
+      expect(unguided(taskId)).toContain('승인은 제가 하지 않아요. 선생님께 확인받으세요.')
+    }
+    expect(unguided('min-turning-radius')).toContain('시동 이야기는 학생이 시동이나 위험한 행동을 먼저 말했을 때만 꺼낸다')
+    expect(buildSystemPrompt(context as any, { mode: 'guided', taskId: 'min-turning-radius' })).not.toContain('먼저 말했을 때만 꺼낸다')
   })
   it('낱말의 뜻과 기재 자릿수는 남아 있다', () => {
     const b = unguided(null), t = unguided('min-turning-radius')
